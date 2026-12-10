@@ -1,0 +1,444 @@
+// allow-large-file (reason: cohesive PAL full-duplex bridge, TX/RX test modes, 48k->16k RX decimation, and socket framing)
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <getopt.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#define PAL_LIB_PATH "/vendor/lib64/libpalclient.so"
+#define PAL_STREAM_VOICE_CALL_MUSIC 7
+#define PAL_STREAM_VOICE_CALL_RECORD 11
+#define PAL_AUDIO_OUTPUT 1
+#define PAL_AUDIO_INPUT 2
+#define PAL_AUDIO_FMT_PCM_S16_LE 1
+#define REC_DIR_DL_ONLY 2
+#define REC_DIR_UL_DL_MONO 3
+
+#define TX_SR 48000
+#define TX_CHUNK_BYTES ((TX_SR / 50) * 2)              /* 20ms @ 48k mono S16_LE = 1920B */
+#define RX_HW_SR 48000                                 /* taro PAL VOICE_CALL_RECORD requires 48kHz */
+#define RX_HW_CHUNK_BYTES ((RX_HW_SR / 50) * 2)        /* 20ms @ 48k mono = 1920B */
+#define RX_OUT_CHUNK_BYTES (((RX_HW_SR / 3) / 50) * 2) /* 20ms @ 16k mono = 640B */
+#define TX_RING_CAP (TX_SR * 2 * 8)
+
+#define MSG_TX_PCM 0x01
+#define MSG_RX_PCM 0x02
+#define MSG_FLUSH  0x03
+#define MSG_STOP   0x04
+#define MSG_ERROR  0x05
+
+#define MODE_DUPLEX 0
+#define MODE_TX     1
+#define MODE_RX     2
+
+#pragma pack(push, 1)
+struct pal_channel_info { uint16_t channels; uint8_t ch_map[64]; };
+struct pal_media_config {
+    uint32_t sample_rate, bit_width, aud_fmt_id;
+    struct pal_channel_info ch_info;
+    uint16_t pad;
+};
+struct pal_stream_attributes {
+    uint32_t type;
+    uint8_t info[0x2c];
+    uint32_t flags, direction;
+    struct pal_media_config in_media_config, out_media_config;
+};
+struct pal_buffer {
+    uint8_t *buffer;
+    size_t size, offset;
+    struct timespec *ts;
+    uint32_t flags, pad;
+    size_t metadata_size;
+    uint8_t *metadata;
+    int32_t alloc_handle;
+    uint32_t alloc_size, alloc_offset, pad2;
+};
+struct pal_volume_data {
+    uint32_t no_of_volpair;
+    struct { uint32_t channel_mask; float vol; } volume_pair[2];
+};
+#pragma pack(pop)
+
+typedef int (*fn_pal_init)(void);
+typedef void (*fn_pal_deinit)(void);
+typedef int (*fn_pal_stream_open)(struct pal_stream_attributes *, uint32_t, void *, uint32_t, void *, void *, uint64_t, uint64_t **);
+typedef int (*fn_pal_stream_start)(uint64_t *);
+typedef ssize_t (*fn_pal_stream_write)(uint64_t *, struct pal_buffer *);
+typedef ssize_t (*fn_pal_stream_read)(uint64_t *, struct pal_buffer *);
+typedef int (*fn_pal_stream_set_volume)(uint64_t *, struct pal_volume_data *);
+typedef int (*fn_pal_stream_stop)(uint64_t *);
+typedef int (*fn_pal_stream_close)(uint64_t *);
+typedef int (*fn_android_log)(int, const char *, const char *, ...);
+
+static fn_pal_init p_init;
+static fn_pal_deinit p_deinit;
+static fn_pal_stream_open p_open;
+static fn_pal_stream_start p_start;
+static fn_pal_stream_write p_write;
+static fn_pal_stream_read p_read;
+static fn_pal_stream_set_volume p_vol;
+static fn_pal_stream_stop p_stop;
+static fn_pal_stream_close p_close;
+static fn_android_log p_alog;
+
+static volatile sig_atomic_t g_stop = 0;
+static volatile int g_tx_done = 1;
+static volatile int g_rx_done = 1;
+static int g_rec_dir = REC_DIR_DL_ONLY;
+static int g_devnull = -1;
+static int g_sock = -1;
+static pthread_mutex_t g_sock_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static void vlog(int prio, const char *fmt, ...) {
+    char msg[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
+    va_end(ap);
+    fprintf(stderr, "%s\n", msg);
+    if (p_alog) p_alog(prio, "VaaniBridge", "%s", msg);
+}
+
+static void on_sig(int sig) { (void)sig; g_stop = 1; }
+
+static void fill_cfg(struct pal_media_config *c, uint32_t sr) {
+    memset(c, 0, sizeof(*c));
+    c->sample_rate = sr;
+    c->bit_width = 16;
+    c->aud_fmt_id = PAL_AUDIO_FMT_PCM_S16_LE;
+    c->ch_info.channels = 1;
+    c->ch_info.ch_map[0] = 1;
+}
+
+static pthread_mutex_t g_rb_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint8_t g_rb[TX_RING_CAP];
+static size_t g_rb_head = 0, g_rb_tail = 0, g_rb_count = 0;
+
+static void rb_flush(void) {
+    pthread_mutex_lock(&g_rb_mu);
+    g_rb_head = g_rb_tail = g_rb_count = 0;
+    pthread_mutex_unlock(&g_rb_mu);
+}
+
+static void rb_push(const uint8_t *data, size_t len) {
+    pthread_mutex_lock(&g_rb_mu);
+    if (len >= TX_RING_CAP) {
+        data += (len - TX_RING_CAP);
+        len = TX_RING_CAP;
+        g_rb_head = g_rb_tail = g_rb_count = 0;
+    } else if (g_rb_count + len > TX_RING_CAP) {
+        size_t drop = (g_rb_count + len) - TX_RING_CAP;
+        g_rb_head = (g_rb_head + drop) % TX_RING_CAP;
+        g_rb_count -= drop;
+    }
+    size_t first = TX_RING_CAP - g_rb_tail;
+    if (first > len) first = len;
+    memcpy(g_rb + g_rb_tail, data, first);
+    if (len > first) memcpy(g_rb, data + first, len - first);
+    g_rb_tail = (g_rb_tail + len) % TX_RING_CAP;
+    g_rb_count += len;
+    pthread_mutex_unlock(&g_rb_mu);
+}
+
+static void rb_pop_or_silence(uint8_t *out, size_t len) {
+    pthread_mutex_lock(&g_rb_mu);
+    size_t take = (g_rb_count < len) ? g_rb_count : len;
+    if (take > 0) {
+        size_t first = TX_RING_CAP - g_rb_head;
+        if (first > take) first = take;
+        memcpy(out, g_rb + g_rb_head, first);
+        if (take > first) memcpy(out + first, g_rb, take - first);
+        g_rb_head = (g_rb_head + take) % TX_RING_CAP;
+        g_rb_count -= take;
+    }
+    pthread_mutex_unlock(&g_rb_mu);
+    if (take < len) memset(out + take, 0, len - take);
+}
+
+static int read_all(int fd, uint8_t *buf, size_t len) {
+    size_t off = 0;
+    while (off < len && !g_stop) {
+        ssize_t r = read(fd, buf + off, len - off);
+        if (r > 0) off += (size_t)r;
+        else if (r == 0 || errno != EINTR) return -1;
+    }
+    return (off == len) ? 0 : -1;
+}
+
+static int write_all_raw(int fd, const uint8_t *buf, size_t len) {
+    size_t off = 0;
+    while (off < len) {
+        ssize_t w = write(fd, buf + off, len - off);
+        if (w > 0) off += (size_t)w;
+        else if (!(w < 0 && errno == EINTR)) return -1;
+    }
+    return 0;
+}
+
+static int send_frame(int fd, uint8_t type, const uint8_t *payload, uint32_t len) {
+    if (fd < 0) return -1;
+    uint8_t hdr[5] = {
+        type,
+        (uint8_t)(len & 0xff),
+        (uint8_t)((len >> 8) & 0xff),
+        (uint8_t)((len >> 16) & 0xff),
+        (uint8_t)((len >> 24) & 0xff)
+    };
+    pthread_mutex_lock(&g_sock_mu);
+    int rc = write_all_raw(fd, hdr, 5);
+    if (rc == 0 && len > 0) rc = write_all_raw(fd, payload, len);
+    pthread_mutex_unlock(&g_sock_mu);
+    return rc;
+}
+
+static void fail_with_error(const char *msg) {
+    vlog(5, "%s", msg);
+    if (!g_stop && g_sock >= 0) {
+        send_frame(g_sock, MSG_ERROR, (const uint8_t *)msg, (uint32_t)strlen(msg));
+    }
+    g_stop = 1;
+    if (g_sock >= 0) shutdown(g_sock, SHUT_RDWR);
+}
+
+static uint32_t downsample_48k_to_16k(const int16_t *in48, uint32_t n48, int16_t *out16) {
+    uint32_t n16 = n48 / 3;
+    for (uint32_t i = 0; i < n16; i++) {
+        int32_t sum = (int32_t)in48[i * 3] + (int32_t)in48[i * 3 + 1] + (int32_t)in48[i * 3 + 2];
+        out16[i] = (int16_t)(sum / 3);
+    }
+    return n16;
+}
+
+static void *tx_worker(void *arg) {
+    (void)arg;
+    struct pal_stream_attributes attr;
+    memset(&attr, 0, sizeof(attr));
+    attr.type = PAL_STREAM_VOICE_CALL_MUSIC;
+    attr.direction = PAL_AUDIO_OUTPUT;
+    fill_cfg(&attr.in_media_config, TX_SR);
+    fill_cfg(&attr.out_media_config, TX_SR);
+
+    uint64_t *st = NULL;
+    int rc = p_open(&attr, 0, NULL, 0, NULL, NULL, 0, &st);
+    if (rc != 0 || !st) {
+        char msg[160];
+        snprintf(msg, sizeof(msg), "Uplink open failed (VOICE_CALL_MUSIC rc=%d): is a cellular call active?", rc);
+        fail_with_error(msg); g_tx_done = 1; return NULL;
+    }
+    if (p_vol) {
+        struct pal_volume_data vd = { .no_of_volpair = 1, .volume_pair = { { 1, 1.0f }, { 0, 0.0f } } };
+        p_vol(st, &vd);
+    }
+    if ((rc = p_start(st)) != 0) {
+        p_close(st);
+        char msg[128];
+        snprintf(msg, sizeof(msg), "Uplink start failed (VOICE_CALL_MUSIC rc=%d)", rc);
+        fail_with_error(msg); g_tx_done = 1; return NULL;
+    }
+    vlog(4, "tx_worker: VOICE_CALL_MUSIC started (48kHz)");
+
+    uint8_t pcm[TX_CHUNK_BYTES];
+    uint64_t chunks = 0;
+    while (!g_stop) {
+        rb_pop_or_silence(pcm, sizeof(pcm));
+        size_t off = 0;
+        while (off < sizeof(pcm) && !g_stop) {
+            struct pal_buffer buf;
+            memset(&buf, 0, sizeof(buf));
+            buf.buffer = pcm + off;
+            buf.size = sizeof(pcm) - off;
+            buf.alloc_handle = g_devnull;
+            ssize_t w = p_write(st, &buf);
+            if (w <= 0) {
+                if (!g_stop) fail_with_error("Uplink write ended unexpectedly");
+                break;
+            }
+            off += (size_t)w;
+        }
+        if (chunks == 0) vlog(4, "tx_worker: first TX chunk written");
+        chunks++;
+    }
+    p_stop(st);
+    p_close(st);
+    vlog(4, "tx_worker: stopped chunks=%llu", (unsigned long long)chunks);
+    g_tx_done = 1;
+    return NULL;
+}
+
+static void *rx_worker(void *arg) {
+    (void)arg;
+    struct pal_stream_attributes attr;
+    memset(&attr, 0, sizeof(attr));
+    attr.type = PAL_STREAM_VOICE_CALL_RECORD;
+    attr.direction = PAL_AUDIO_INPUT;
+    *(uint32_t *)(attr.info + 0x14) = (uint32_t)g_rec_dir;
+    fill_cfg(&attr.in_media_config, RX_HW_SR);
+    fill_cfg(&attr.out_media_config, RX_HW_SR);
+
+    uint64_t *st = NULL;
+    int rc = p_open(&attr, 0, NULL, 0, NULL, NULL, 0, &st);
+    if (rc != 0 || !st) {
+        char msg[220];
+        if (rc == -22) {
+            snprintf(msg, sizeof(msg), "Downlink blocked (rc=-22): another call recorder (such as BCR) holds VOICE_CALL_RECORD");
+        } else {
+            snprintf(msg, sizeof(msg), "Downlink open failed (VOICE_CALL_RECORD rc=%d)", rc);
+        }
+        fail_with_error(msg); g_rx_done = 1; return NULL;
+    }
+    if ((rc = p_start(st)) != 0) {
+        p_close(st);
+        char msg[128];
+        snprintf(msg, sizeof(msg), "Downlink start failed (VOICE_CALL_RECORD rc=%d)", rc);
+        fail_with_error(msg); g_rx_done = 1; return NULL;
+    }
+    vlog(4, "rx_worker: VOICE_CALL_RECORD started (48kHz->16kHz rec_dir=%d)", g_rec_dir);
+
+    uint8_t pcm48[RX_HW_CHUNK_BYTES];
+    int16_t pcm16[RX_OUT_CHUNK_BYTES / 2];
+    uint64_t chunks = 0;
+    while (!g_stop) {
+        struct pal_buffer buf;
+        memset(&buf, 0, sizeof(buf));
+        buf.buffer = pcm48;
+        buf.size = sizeof(pcm48);
+        buf.alloc_handle = g_devnull;
+        ssize_t r = p_read(st, &buf);
+        if (r <= 0) {
+            if (!g_stop) fail_with_error("Downlink read ended unexpectedly");
+            break;
+        }
+        uint32_t n16 = downsample_48k_to_16k((const int16_t *)pcm48, (uint32_t)(r / 2), pcm16);
+        if (n16 > 0 && !g_stop && send_frame(g_sock, MSG_RX_PCM, (const uint8_t *)pcm16, n16 * 2) != 0) break;
+        if (chunks == 0) vlog(4, "rx_worker: first RX chunk read r=%zd out16=%uB", r, n16 * 2);
+        chunks++;
+    }
+    p_stop(st);
+    p_close(st);
+    vlog(4, "rx_worker: stopped chunks=%llu", (unsigned long long)chunks);
+    g_rx_done = 1;
+    return NULL;
+}
+
+static int connect_abstract_socket(const char *name) {
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    addr.sun_path[0] = '\0';
+    size_t nlen = strlen(name);
+    if (nlen == 0 || nlen >= sizeof(addr.sun_path) - 1) { close(fd); return -1; }
+    memcpy(addr.sun_path + 1, name, nlen);
+    socklen_t alen = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + nlen);
+    if (connect(fd, (struct sockaddr *)&addr, alen) != 0) { close(fd); return -1; }
+    return fd;
+}
+
+int main(int argc, char **argv) {
+    const char *sock_name = NULL;
+    int mode = MODE_DUPLEX;
+    static const struct option opts[] = {
+        {"socket", required_argument, NULL, 's'},
+        {"mode", required_argument, NULL, 'm'},
+        {NULL, 0, NULL, 0}
+    };
+    int opt;
+    while ((opt = getopt_long(argc, argv, "s:m:", opts, NULL)) != -1) {
+        if (opt == 's') sock_name = optarg;
+        else if (opt == 'm') {
+            if (strcmp(optarg, "tx") == 0) mode = MODE_TX;
+            else if (strcmp(optarg, "rx") == 0) { mode = MODE_RX; g_rec_dir = REC_DIR_DL_ONLY; }
+            else if (strcmp(optarg, "record") == 0) { mode = MODE_RX; g_rec_dir = REC_DIR_UL_DL_MONO; }
+            else { mode = MODE_DUPLEX; g_rec_dir = REC_DIR_DL_ONLY; }
+        }
+    }
+    if (!sock_name) return 2;
+    if (getuid() != 0 && geteuid() != 0) { fprintf(stderr, "Error: must run as root\n"); return 1; }
+
+    const char *old_ld = getenv("LD_LIBRARY_PATH");
+    if (!getenv("UPLINK_REEXEC") && (!old_ld || !strstr(old_ld, "/vendor/lib64"))) {
+        size_t len = strlen("/vendor/lib64") + (old_ld ? strlen(old_ld) + 2 : 1);
+        char *new_ld = malloc(len);
+        if (new_ld) {
+            if (old_ld && old_ld[0]) snprintf(new_ld, len, "/vendor/lib64:%s", old_ld);
+            else snprintf(new_ld, len, "/vendor/lib64");
+            setenv("LD_LIBRARY_PATH", new_ld, 1);
+            setenv("UPLINK_REEXEC", "1", 1);
+            execv("/proc/self/exe", argv);
+            free(new_ld);
+        }
+    }
+
+    void *loglib = dlopen("liblog.so", RTLD_NOW);
+    if (loglib) p_alog = (fn_android_log)dlsym(loglib, "__android_log_print");
+    signal(SIGPIPE, SIG_IGN);
+    struct sigaction sa = { .sa_handler = on_sig };
+    sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGTERM, &sa, NULL);
+
+    g_devnull = open("/dev/null", O_RDONLY);
+    void *lib = dlopen(PAL_LIB_PATH, RTLD_NOW);
+    if (g_devnull < 0 || !lib) { vlog(6, "dlopen/devnull failed"); return 1; }
+
+    p_init = dlsym(lib, "pal_init"); p_deinit = dlsym(lib, "pal_deinit");
+    p_open = dlsym(lib, "pal_stream_open"); p_start = dlsym(lib, "pal_stream_start");
+    p_write = dlsym(lib, "pal_stream_write"); p_read = dlsym(lib, "pal_stream_read");
+    p_vol = dlsym(lib, "pal_stream_set_volume"); p_stop = dlsym(lib, "pal_stream_stop");
+    p_close = dlsym(lib, "pal_stream_close");
+    if (!p_init || !p_open || !p_start || !p_write || !p_read || !p_stop || !p_close || p_init() != 0) {
+        vlog(6, "PAL init/dlsym failed"); return 1;
+    }
+
+    g_sock = connect_abstract_socket(sock_name);
+    if (g_sock < 0) { vlog(6, "connect(%s): %s", sock_name, strerror(errno)); return 1; }
+
+    pthread_t tx_th = 0, rx_th = 0;
+    if (mode != MODE_RX) { g_tx_done = 0; pthread_create(&tx_th, NULL, tx_worker, NULL); }
+    if (mode != MODE_TX) { g_rx_done = 0; pthread_create(&rx_th, NULL, rx_worker, NULL); }
+
+    uint8_t *rx_buf = malloc(128 * 1024);
+    uint64_t tx_frames = 0;
+    while (!g_stop && rx_buf) {
+        uint8_t hdr[5];
+        if (read_all(g_sock, hdr, 5) != 0) break;
+        uint8_t type = hdr[0];
+        uint32_t len = (uint32_t)hdr[1] | ((uint32_t)hdr[2] << 8) |
+                       ((uint32_t)hdr[3] << 16) | ((uint32_t)hdr[4] << 24);
+        if (len > 128 * 1024) break;
+        if (len > 0 && read_all(g_sock, rx_buf, len) != 0) break;
+        if (type == MSG_TX_PCM && len > 0) {
+            rb_push(rx_buf, len);
+            if (tx_frames == 0) vlog(4, "main: first MSG_TX_PCM len=%u", len);
+            tx_frames++;
+        } else if (type == MSG_FLUSH) {
+            rb_flush();
+        } else if (type == MSG_STOP) {
+            g_stop = 1; break;
+        }
+    }
+
+    g_stop = 1;
+    shutdown(g_sock, SHUT_RDWR);
+    close(g_sock);
+    for (int i = 0; i < 25 && (!g_tx_done || !g_rx_done); i++) usleep(20000);
+    if (mode != MODE_RX && g_tx_done) pthread_join(tx_th, NULL);
+    if (mode != MODE_TX && g_rx_done) pthread_join(rx_th, NULL);
+    free(rx_buf);
+    if (p_deinit) p_deinit();
+    dlclose(lib);
+    if (loglib) dlclose(loglib);
+    close(g_devnull);
+    return 0;
+}

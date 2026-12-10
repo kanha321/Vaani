@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,7 +29,9 @@ import com.kanhaji.core.shell.ui.StandardTopBar
 import com.kanhaji.vaani.data.VaaniConstants
 import com.kanhaji.vaani.model.DialerTab
 import com.kanhaji.vaani.navigation.LocalPendingDial
+import com.kanhaji.vaani.navigation.RecordingsHistoryNavScreen
 import com.kanhaji.vaani.navigation.SettingsNavScreen
+import com.kanhaji.vaani.navigation.TranscriptHistoryNavScreen
 import com.kanhaji.vaani.telecom.AndroidDialerRoleChecker
 import com.kanhaji.vaani.ui.contacts.ContactsTab
 import com.kanhaji.vaani.ui.home.components.DialerBottomBar
@@ -79,6 +83,12 @@ fun DialerHomeScreen(
                 showBack = false,
                 onBack = {},
                 actions = {
+                    IconButton(onClick = rememberHapticClick { navigator.navigate(RecordingsHistoryNavScreen()) }) {
+                        Icon(Icons.Outlined.GraphicEq, contentDescription = "Call Recordings")
+                    }
+                    IconButton(onClick = rememberHapticClick { navigator.navigate(TranscriptHistoryNavScreen()) }) {
+                        Icon(Icons.Outlined.Description, contentDescription = "AI Transcripts")
+                    }
                     IconButton(onClick = rememberHapticClick { navigator.navigate(SettingsNavScreen) }) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Settings")
                     }
@@ -112,7 +122,8 @@ fun DialerHomeScreen(
                 },
                 onRequestPermissions = {
                     permissionsLauncher.launch(VaaniConstants.RUNTIME_PERMISSIONS.toTypedArray())
-                }
+                },
+                onOpenSettings = { navigator.navigate(SettingsNavScreen) }
             )
             when (state.selectedTab) {
                 DialerTab.KEYPAD -> KeypadTab(viewModel = keypadViewModel, modifier = Modifier.weight(1f))

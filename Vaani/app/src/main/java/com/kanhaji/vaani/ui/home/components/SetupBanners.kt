@@ -27,6 +27,7 @@ fun SetupBanners(
     onReturnToCall: () -> Unit,
     onRequestDefaultDialer: () -> Unit,
     onRequestPermissions: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -52,6 +53,18 @@ fun SetupBanners(
                 body = "Allow Contacts, Call Log, and Phone access to place calls and view history.",
                 buttonLabel = "Grant",
                 onClick = onRequestPermissions
+            )
+        }
+        if (state.autoAnswerArmed || state.autoAnswerMissingKey) {
+            PromptCard(
+                title = if (state.autoAnswerArmed) "Gemini Auto-Answer Armed" else "Auto-Answer Needs API Key",
+                body = if (state.autoAnswerArmed) {
+                    "Answers after ${state.autoAnswerDelaySeconds}s (${state.autoAnswerScopeLabel})."
+                } else {
+                    "Add a Gemini API key in Settings to enable auto-answer."
+                },
+                buttonLabel = "Settings",
+                onClick = onOpenSettings
             )
         }
     }

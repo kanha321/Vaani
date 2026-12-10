@@ -7,6 +7,7 @@ import com.kanhaji.vaani.testutil.FakeCallController
 import com.kanhaji.vaani.testutil.FakeCallLogRepository
 import com.kanhaji.vaani.testutil.FakeContactsRepository
 import com.kanhaji.vaani.testutil.FakeDialerRoleChecker
+import com.kanhaji.vaani.testutil.FakeGeminiSettingsRepository
 import com.kanhaji.vaani.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -26,7 +27,8 @@ class DialerHomeViewModelTest {
             roleChecker = FakeDialerRoleChecker(),
             contactsRepository = FakeContactsRepository(),
             callLogRepository = FakeCallLogRepository(),
-            callController = FakeCallController()
+            callController = FakeCallController(),
+            geminiSettings = FakeGeminiSettingsRepository()
         )
 
         // Act & Assert
@@ -42,11 +44,13 @@ class DialerHomeViewModelTest {
     fun refreshEnvironment_whenDefaultDialerChanges_updatesPromptState() = runTest {
         // Arrange
         val roleChecker = FakeDialerRoleChecker(defaultDialer = false)
+        val settings = FakeGeminiSettingsRepository(initialKey = null)
         val vm = DialerHomeViewModel(
             roleChecker = roleChecker,
             contactsRepository = FakeContactsRepository(),
             callLogRepository = FakeCallLogRepository(),
-            callController = FakeCallController()
+            callController = FakeCallController(),
+            geminiSettings = settings
         )
 
         // Act & Assert
@@ -56,6 +60,15 @@ class DialerHomeViewModelTest {
             vm.refreshEnvironment()
             val updated = expectMostRecentItem()
             assertThat(updated.isDefaultDialer).isTrue()
+
+            settings.setAutoAnswerEnabled(true)
+            assertThat(expectMostRecentItem().autoAnswerMissingKey).isTrue()
+
+            settings.saveApiKey("AIzaValidKey1234")
+            settings.updateAutoAnswerDelaySeconds(10)
+            val armed = expectMostRecentItem()
+            assertThat(armed.autoAnswerArmed).isTrue()
+            assertThat(armed.autoAnswerDelaySeconds).isEqualTo(10)
         }
     }
 }

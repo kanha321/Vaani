@@ -14,12 +14,13 @@ Dependencies must flow strictly downward (`ui` → `di` / `data` → `domain` �
 
 ```text
 app/src/main/java/<package>/
-├── model/          # Pure immutable data classes, enums, UI/call state models (zero Android dependencies)
-├── domain/         # Pure formatters, T9/number matchers, immutable state reducers & contracts
-├── data/           # ContentResolver & Android framework adapters (Contacts, CallLog, AudioRoute)
-├── telecom/        # RoleManager default dialer helper, InCallService, CallRepository, CallNotificationManager
-├── di/             # Pure Koin modules (AppModule, TelecomModule) — no Hilt
-└── ui/             # Thin Jetpack Compose Material 3 screens, InCallActivity, and lightweight navigation
+├── model/          # Pure immutable data classes, enums, UI/call/Gemini state models (zero Android deps)
+├── domain/         # Pure formatters, T9/number matchers, AudioResampler, GeminiProtocol, contracts
+├── data/           # ContentResolver & KSafe repositories (Contacts, CallLog, Gemini settings)
+├── telecom/        # RoleManager default dialer helper, InCallService, CallController, RootCallAudioBridge
+├── ai/             # OkHttpGeminiLiveClient, LocalAudioMonitor, AiCallSessionOrchestrator, relay
+├── di/             # Pure Koin modules (vaaniModules) — no Hilt
+└── ui/             # Jetpack Compose Material 3 screens, InCallActivity, VaaniSettingsScreen
 ```
 
 ### Core Responsibilities
@@ -29,8 +30,8 @@ app/src/main/java/<package>/
 
 ---
 
-## 3. Standalone Root Audio Uplink Engine (`uplink-cli/`)
-Audio uplink injection is **not** coupled into the base dialer yet and remains an isolated native tool in `uplink-cli/`:
-- Talks directly to `vendor.qti.hardware.pal@1.0::IPAL/default` via `/vendor/lib64/libpalclient.so` as root (`PAL_STREAM_VOICE_CALL_MUSIC`, `type=7`, `direction=1`, `PCM114` / `Incall_Music`).
-- Installed on device at `/data/adb/ksu/bin/uplink_play` and `/data/adb/ksu/bin/uplink_play.sh`.
-- Any future integration with the dialer must pass through a clean interface boundary (process pipe or local socket wrapper) without mixing root shell invocation directly into Compose UI composables.
+## 3. Root Audio Engine & Gemini Live Bridge (`uplink-cli/`)
+Audio capture and uplink injection run in isolated native C tools invoked only behind `CallAudioBridge` (`RootCallAudioBridge`), never directly from Compose UI:
+- `uplink_play` (`/data/adb/ksu/bin/uplink_play`): standalone CLI injector opening `PAL_STREAM_VOICE_CALL_MUSIC` (`type=7`, `direction=1`, `PCM114` / `Incall_Music`).
+- `vaani_audio_bridge` (`/data/adb/ksu/bin/vaani_audio_bridge`): full-duplex native daemon opening `PAL_STREAM_VOICE_CALL_RECORD` (`type=11`, `direction=2`, `DL_ONLY` 48 kHz mono decimated 3:1 to 16 kHz) and `PAL_STREAM_VOICE_CALL_MUSIC` (`type=7`, `direction=1`, 48 kHz mono ring buffer with `CMD_FLUSH`) over a UID-0 verified abstract `LocalServerSocket`.
+- `OkHttpGeminiLiveClient` connects over WebSocket (`BidiGenerateContent`), resamples `24 kHz -> 48 kHz` via `AudioResampler`, and coordinates mute/hangup teardown through `AiCallSessionOrchestrator`.

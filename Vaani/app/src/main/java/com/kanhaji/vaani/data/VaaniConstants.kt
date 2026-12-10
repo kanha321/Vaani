@@ -5,6 +5,7 @@ import android.Manifest
 object VaaniConstants {
     const val TAG_TELECOM = "VaaniTelecom"
     const val TAG_DATA = "VaaniData"
+    const val TAG_GEMINI = "VaaniGemini"
 
     const val CHANNEL_INCOMING_CALLS = "vaani_incoming_calls_v1"
     const val CHANNEL_ONGOING_CALLS = "vaani_ongoing_calls_v1"

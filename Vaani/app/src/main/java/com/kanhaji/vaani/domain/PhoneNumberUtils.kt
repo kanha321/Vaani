@@ -41,4 +41,8 @@ object PhoneNumberUtils {
             (trimmed.startsWith("*") || trimmed.startsWith("#")) &&
             trimmed.endsWith("#")
     }
+
+    fun formatFileSize(bytes: Long): String =
+        if (bytes >= 1_048_576L) "%.1f MB".format(bytes / 1_048_576.0)
+        else "${maxOf(1L, bytes / 1_024L)} KB"
 }

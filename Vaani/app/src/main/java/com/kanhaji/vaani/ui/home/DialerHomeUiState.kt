@@ -9,7 +9,11 @@ data class DialerHomeUiState(
     val hasContactsPermission: Boolean = true,
     val hasCallLogPermission: Boolean = true,
     val hasPhonePermissions: Boolean = true,
-    val activeCall: ActiveCallState? = null
+    val activeCall: ActiveCallState? = null,
+    val autoAnswerArmed: Boolean = false,
+    val autoAnswerMissingKey: Boolean = false,
+    val autoAnswerDelaySeconds: Int = 15,
+    val autoAnswerScopeLabel: String = ""
 ) {
     val needsRuntimePermissions: Boolean
         get() = !hasContactsPermission || !hasCallLogPermission || !hasPhonePermissions

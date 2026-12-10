@@ -71,6 +71,7 @@ class FakeCallController : CallController {
     var answeredCount = 0
     var rejectedCount = 0
     var muteToggleCount = 0
+    val setMutedCalls = mutableListOf<Boolean>()
     var holdToggleCount = 0
     var selectedRoute: AudioRoute? = null
     var selectedSimId: String? = null
@@ -101,6 +102,11 @@ class FakeCallController : CallController {
 
     override fun toggleMute() {
         muteToggleCount++
+    }
+
+    override fun setMuted(muted: Boolean) {
+        setMutedCalls.add(muted)
+        _callState.value = _callState.value?.copy(isMuted = muted)
     }
 
     override fun toggleHold() {

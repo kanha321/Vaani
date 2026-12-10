@@ -5,6 +5,10 @@ import android.content.pm.ServiceInfo
 import android.telecom.Call
 import android.telecom.InCallService
 import android.telecom.VideoProfile
+import com.kanhaji.vaani.ai.AiCallSessionOrchestrator
+import com.kanhaji.vaani.ai.AudioDiagnosticsController
+import com.kanhaji.vaani.ai.AutoAnswerCoordinator
+import com.kanhaji.vaani.ai.CallRecorderCoordinator
 import com.kanhaji.vaani.data.AndroidSimProvider
 import com.kanhaji.vaani.data.VaaniConstants
 import com.kanhaji.vaani.domain.ContactsRepository
@@ -18,7 +22,11 @@ class InCallSessionCoordinator(
     private val callController: AndroidCallController,
     private val contactsRepository: ContactsRepository,
     private val simProvider: AndroidSimProvider,
-    private val notificationHelper: CallNotificationHelper
+    private val notificationHelper: CallNotificationHelper,
+    private val aiOrchestrator: AiCallSessionOrchestrator,
+    private val audioDiagnostics: AudioDiagnosticsController,
+    private val autoAnswerCoordinator: AutoAnswerCoordinator,
+    private val recorderCoordinator: CallRecorderCoordinator
 ) {
     private val connectTimes = HashMap<Call, Long>()
     private var launchedForCall: Call? = null
@@ -102,6 +110,8 @@ class InCallSessionCoordinator(
     fun syncStateAndForeground() {
         val call = primaryCall()
         if (call == null) {
+            autoAnswerCoordinator.onNoCalls(); aiOrchestrator.stopSession()
+            audioDiagnostics.stop(); recorderCoordinator.onCallStateChanged(null)
             callController.updateActiveCall(null)
             service.stopForeground(InCallService.STOP_FOREGROUND_REMOVE)
             return
@@ -116,6 +126,11 @@ class InCallSessionCoordinator(
             availableRoutes = audioMapper.resolveAvailableRoutes(service)
         )
         callController.updateActiveCall(state)
+        val hasOtherCall = service.calls.any {
+            it !== call && InCallStateMapper.callStateOf(it) != Call.STATE_DISCONNECTED
+        }
+        autoAnswerCoordinator.onCallStateUpdated(state, hasOtherCall)
+        recorderCoordinator.onCallStateChanged(state)
         if (state.phase != ActiveCallPhase.DISCONNECTED) {
             service.startForeground(
                 VaaniConstants.CALL_NOTIFICATION_ID,
@@ -123,6 +138,8 @@ class InCallSessionCoordinator(
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
             )
         } else {
+            aiOrchestrator.stopSession()
+            audioDiagnostics.stop()
             service.stopForeground(InCallService.STOP_FOREGROUND_REMOVE)
         }
     }

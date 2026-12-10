@@ -5,10 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.kanhaji.vaani.domain.CallController
 import com.kanhaji.vaani.domain.CallLogFilter
 import com.kanhaji.vaani.domain.CallLogRepository
+import com.kanhaji.vaani.domain.CallRecordingRepository
+import com.kanhaji.vaani.domain.CallTranscriptRepository
+import com.kanhaji.vaani.domain.RecordingMatcher
+import com.kanhaji.vaani.domain.TranscriptMatcher
 import com.kanhaji.vaani.model.CallHistoryFilter
 import com.kanhaji.vaani.model.CallLogEntry
 import com.kanhaji.vaani.model.DialerError
 import com.kanhaji.vaani.model.DialerResult
+import com.kanhaji.vaani.model.SavedCallRecording
+import com.kanhaji.vaani.ui.recordings.CallAudioPlayer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,37 +25,59 @@ import kotlinx.coroutines.launch
 
 class RecentsViewModel(
     private val callLogRepository: CallLogRepository,
-    private val callController: CallController
+    private val callController: CallController,
+    private val transcriptRepository: CallTranscriptRepository = CallTranscriptRepository.NoOp,
+    private val recordingRepository: CallRecordingRepository = CallRecordingRepository.NoOp,
+    playerFactory: (CoroutineScope) -> CallAudioPlayer = { CallAudioPlayer(it) }
 ) : ViewModel() {
 
+    private val audioPlayer = playerFactory(viewModelScope)
     private val filterFlow = MutableStateFlow(CallHistoryFilter.ALL)
     private val queryFlow = MutableStateFlow("")
     private val refreshingFlow = MutableStateFlow(false)
     private val errorFlow = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<RecentsUiState> = combine(
+    private val filteredCallsFlow = combine(
         callLogRepository.calls,
         filterFlow,
         queryFlow,
+        transcriptRepository.sessions,
+        recordingRepository.recordings
+    ) { calls, filter, query, savedSessions, savedRecordings ->
+        val filtered = CallLogFilter.filter(calls, filter, query)
+        val tMatches = TranscriptMatcher.matchEntries(filtered, savedSessions)
+        val rMatches = RecordingMatcher.matchEntries(filtered, savedRecordings)
+        Triple(filter, query, Triple(filtered, tMatches, rMatches))
+    }
+
+    val uiState: StateFlow<RecentsUiState> = combine(
+        filteredCallsFlow,
+        audioPlayer.playback,
         refreshingFlow,
         errorFlow
-    ) { calls, filter, query, refreshing, error ->
+    ) { (filter, query, data), playback, refreshing, error ->
         RecentsUiState(
             filter = filter,
             query = query,
-            entries = CallLogFilter.filter(calls, filter, query),
+            entries = data.first,
+            transcriptMatches = data.second,
+            recordingMatches = data.third,
+            playback = playback,
             isRefreshing = refreshing,
             errorMessage = error
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), RecentsUiState())
 
-    fun selectFilter(filter: CallHistoryFilter) {
-        filterFlow.value = filter
+    fun togglePlayRecording(recording: SavedCallRecording) = audioPlayer.togglePlay(recording.id, recording.filePath)
+
+    override fun onCleared() {
+        audioPlayer.stop()
+        super.onCleared()
     }
 
-    fun updateQuery(query: String) {
-        queryFlow.value = query
-    }
+    fun selectFilter(filter: CallHistoryFilter) { filterFlow.value = filter }
+
+    fun updateQuery(query: String) { queryFlow.value = query }
 
     fun refresh() {
         viewModelScope.launch {
@@ -76,8 +105,6 @@ class RecentsViewModel(
     }
 
     fun deleteEntry(entry: CallLogEntry) {
-        viewModelScope.launch {
-            callLogRepository.deleteEntries(entry.rowIds)
-        }
+        viewModelScope.launch { callLogRepository.deleteEntries(entry.rowIds) }
     }
 }

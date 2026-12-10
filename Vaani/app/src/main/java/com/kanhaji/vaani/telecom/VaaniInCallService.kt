@@ -7,6 +7,10 @@ import android.telecom.CallAudioState
 import android.telecom.CallEndpoint
 import android.telecom.InCallService
 import androidx.annotation.RequiresApi
+import com.kanhaji.vaani.ai.AiCallSessionOrchestrator
+import com.kanhaji.vaani.ai.AudioDiagnosticsController
+import com.kanhaji.vaani.ai.AutoAnswerCoordinator
+import com.kanhaji.vaani.ai.CallRecorderCoordinator
 import com.kanhaji.vaani.data.AndroidSimProvider
 import com.kanhaji.vaani.domain.ContactsRepository
 import com.kanhaji.vaani.domain.PhoneNumberUtils
@@ -20,6 +24,10 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
     private val callController: AndroidCallController by inject()
     private val contactsRepository: ContactsRepository by inject()
     private val simProvider: AndroidSimProvider by inject()
+    private val aiOrchestrator: AiCallSessionOrchestrator by inject()
+    private val audioDiagnostics: AudioDiagnosticsController by inject()
+    private val autoAnswerCoordinator: AutoAnswerCoordinator by inject()
+    private val recorderCoordinator: CallRecorderCoordinator by inject()
     private val audioMapper = InCallAudioMapper()
     private lateinit var coordinator: InCallSessionCoordinator
 
@@ -45,7 +53,11 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
             callController = callController,
             contactsRepository = contactsRepository,
             simProvider = simProvider,
-            notificationHelper = CallNotificationHelper(this, token)
+            notificationHelper = CallNotificationHelper(this, token),
+            aiOrchestrator = aiOrchestrator,
+            audioDiagnostics = audioDiagnostics,
+            autoAnswerCoordinator = autoAnswerCoordinator,
+            recorderCoordinator = recorderCoordinator
         )
         InCallBridgeRegistry.activeBridge = this
     }

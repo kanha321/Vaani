@@ -1,31 +1,29 @@
 package com.kanhaji.vaani.ui.incall
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanhaji.vaani.domain.PhoneNumberUtils
 import com.kanhaji.vaani.model.ActiveCallPhase
+import com.kanhaji.vaani.model.AiCallStatus
+import com.kanhaji.vaani.model.CallRecordingStatus
+import com.kanhaji.vaani.ui.incall.components.AiCallControls
+import com.kanhaji.vaani.ui.incall.components.AiErrorBanner
 import com.kanhaji.vaani.ui.incall.components.AudioRouteDialog
+import com.kanhaji.vaani.ui.incall.components.AutoAnswerCountdownBanner
+import com.kanhaji.vaani.ui.incall.components.InCallCallerHeader
 import com.kanhaji.vaani.ui.incall.components.InCallControls
+import com.kanhaji.vaani.ui.incall.components.InCallDiagnosticsPanel
 import com.kanhaji.vaani.ui.incall.components.InCallKeypad
 import com.kanhaji.vaani.ui.incall.components.SimSelectDialog
 import org.koin.androidx.compose.koinViewModel
@@ -37,83 +35,75 @@ fun InCallScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val call = state.call ?: return
 
-    val title = call.contactName?.takeIf { it.isNotBlank() } ?: call.number.ifBlank { "Unknown" }
-    val initial = title.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-    val statusText = when (call.phase) {
-        ActiveCallPhase.SELECT_SIM -> "Choose SIM"
-        ActiveCallPhase.DIALING -> "Dialing..."
-        ActiveCallPhase.RINGING -> "Incoming call"
-        ActiveCallPhase.ACTIVE -> PhoneNumberUtils.formatCallDuration(state.elapsedSeconds)
-        ActiveCallPhase.HOLDING -> "On hold · ${PhoneNumberUtils.formatCallDuration(state.elapsedSeconds)}"
-        ActiveCallPhase.DISCONNECTING -> "Disconnecting..."
-        ActiveCallPhase.DISCONNECTED -> "Call ended"
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .systemBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            call.simLabel?.let { sim ->
-                AssistChip(onClick = {}, label = { Text(sim) })
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-            Box(
-                modifier = Modifier
-                    .size(88.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = initial,
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            if (!call.contactName.isNullOrBlank() && call.number.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = call.number,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
+        InCallCallerHeader(call = call, elapsedSeconds = state.elapsedSeconds)
 
         if (state.showKeypad) {
-            InCallKeypad(
-                dtmfDigits = state.dtmfDigits,
-                onDigitPress = viewModel::pressDtmf
+            InCallKeypad(dtmfDigits = state.dtmfDigits, onDigitPress = viewModel::pressDtmf)
+        } else if (call.phase == ActiveCallPhase.ACTIVE) {
+            Column(
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (state.recording.status == CallRecordingStatus.RECORDING) {
+                    androidx.compose.material3.Text(
+                        text = "● REC ${PhoneNumberUtils.formatCallDuration(state.recording.elapsedSeconds)}",
+                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                    )
+                }
+                state.recording.errorMessage?.takeIf { it.isNotBlank() }?.let { recErr ->
+                    AiErrorBanner(message = recErr, onDismiss = viewModel::clearRecordingError)
+                }
+                AiCallControls(
+                    aiSession = state.aiSession,
+                    hasGeminiKey = state.hasGeminiKey,
+                    onToggleAssistant = viewModel::toggleGeminiAssistant,
+                    onToggleMonitor = viewModel::toggleAiMonitor,
+                    onClearError = viewModel::clearAiError
+                )
+                if (state.aiSession.status == AiCallStatus.IDLE || state.aiSession.status == AiCallStatus.ERROR) {
+                    InCallDiagnosticsPanel(
+                        diagnostics = state.diagnostics,
+                        onToggleTest = viewModel::toggleDiagnosticsTest,
+                        onToggleMonitor = viewModel::toggleDiagnosticsMonitor,
+                        onClearError = viewModel::clearDiagnosticsError
+                    )
+                }
+            }
+        } else if (call.phase == ActiveCallPhase.RINGING && state.autoAnswerSecondsLeft != null) {
+            AutoAnswerCountdownBanner(
+                secondsLeft = state.autoAnswerSecondsLeft!!,
+                totalSeconds = state.autoAnswerTotalSeconds,
+                onCancel = viewModel::cancelAutoAnswer,
+                onAnswerNow = viewModel::answerWithGemini
             )
+        } else if (state.aiSession.status == AiCallStatus.ERROR && !state.aiSession.errorMessage.isNullOrBlank()) {
+            AiErrorBanner(message = state.aiSession.errorMessage!!, onDismiss = viewModel::clearAiError)
         }
 
         InCallControls(
             call = call,
             showKeypad = state.showKeypad,
+            aiPreparing = state.aiSession.status == AiCallStatus.PREPARING,
+            isRecording = state.recording.status == CallRecordingStatus.RECORDING,
+            recordingEnabled = call.phase == ActiveCallPhase.ACTIVE || call.phase == ActiveCallPhase.HOLDING,
             onAnswer = viewModel::answer,
+            onAnswerWithGemini = viewModel::answerWithGemini,
             onDeclineOrEnd = viewModel::rejectOrDisconnect,
             onToggleMute = viewModel::toggleMute,
             onToggleKeypad = viewModel::toggleKeypad,
             onAudioClick = viewModel::onAudioButtonClicked,
-            onToggleHold = viewModel::toggleHold
+            onToggleHold = viewModel::toggleHold,
+            onToggleRecord = viewModel::toggleRecording
         )
     }
 

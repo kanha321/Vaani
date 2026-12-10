@@ -3,8 +3,10 @@ package com.kanhaji.vaani.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.kanhaji.core.navigation.screen.NavScreen
-import com.kanhaji.feature.settings.presentation.screen.SettingsScreen
 import com.kanhaji.vaani.ui.home.DialerHomeScreen
+import com.kanhaji.vaani.ui.recordings.RecordingsScreen
+import com.kanhaji.vaani.ui.settings.VaaniSettingsScreen
+import com.kanhaji.vaani.ui.transcripts.TranscriptHistoryScreen
 import kotlinx.serialization.Serializable
 
 data class PendingDialPayload(
@@ -26,6 +28,22 @@ data object DialerHomeNavScreen : NavScreen {
 data object SettingsNavScreen : NavScreen {
     @Composable
     override fun Content() {
-        SettingsScreen()
+        VaaniSettingsScreen()
+    }
+}
+
+@Serializable
+data class TranscriptHistoryNavScreen(val selectedSessionId: String? = null) : NavScreen {
+    @Composable
+    override fun Content() {
+        TranscriptHistoryScreen(initialSessionId = selectedSessionId)
+    }
+}
+
+@Serializable
+data class RecordingsHistoryNavScreen(val selectedRecordingId: String? = null) : NavScreen {
+    @Composable
+    override fun Content() {
+        RecordingsScreen(initialRecordingId = selectedRecordingId)
     }
 }

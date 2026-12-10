@@ -28,6 +28,7 @@ interface CallController {
     fun answer()
     fun rejectOrDisconnect()
     fun toggleMute()
+    fun setMuted(muted: Boolean)
     fun toggleHold()
     fun setAudioRoute(route: AudioRoute)
     fun playDtmf(digit: Char)

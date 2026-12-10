@@ -1,0 +1,98 @@
+package com.kanhaji.vaani.domain
+
+import com.kanhaji.vaani.model.AutoAnswerScope
+import com.kanhaji.vaani.model.DialerResult
+import com.kanhaji.vaani.model.GeminiConfig
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+data class GeminiSetupConfig(
+    val modelId: String,
+    val thinkingLevel: String,
+    val voiceName: String,
+    val systemInstruction: String,
+    val resumptionHandle: String? = null
+)
+
+data class GeminiFunctionCall(
+    val id: String,
+    val name: String,
+    val reason: String? = null
+)
+
+sealed interface GeminiServerEvent {
+    data object SetupComplete : GeminiServerEvent
+    data class AudioChunk24k(val pcm24k: ByteArray) : GeminiServerEvent
+    data class CallerTranscript(val text: String) : GeminiServerEvent
+    data class ModelTranscript(val text: String) : GeminiServerEvent
+    data class ToolCall(val calls: List<GeminiFunctionCall>) : GeminiServerEvent
+    data class ToolCallCancellation(val ids: List<String>) : GeminiServerEvent
+    data object Interrupted : GeminiServerEvent
+    data object TurnComplete : GeminiServerEvent
+    data class SessionResumptionUpdate(val handle: String) : GeminiServerEvent
+    data class GoAway(val timeLeft: String?) : GeminiServerEvent
+    data class ServerError(val message: String) : GeminiServerEvent
+    data class Disconnected(val reason: String?) : GeminiServerEvent
+}
+
+interface GeminiSettingsRepository {
+    val config: StateFlow<GeminiConfig>
+    fun readApiKey(): String?
+    fun saveApiKey(apiKey: String)
+    fun clearApiKey()
+    fun updateModel(modelId: String)
+    fun updateThinkingLevel(level: String)
+    fun updateVoice(voiceName: String)
+    fun updateSystemPrompt(prompt: String)
+    fun setMonitorLocally(enabled: Boolean)
+    fun setAutoMuteMic(enabled: Boolean)
+    fun setAutoAnswerEnabled(enabled: Boolean)
+    fun updateAutoAnswerDelaySeconds(seconds: Int)
+    fun updateAutoAnswerScope(scope: AutoAnswerScope)
+    fun setAutoRecordCalls(enabled: Boolean)
+    fun setRecordingDirUri(uri: String?)
+}
+
+enum class BridgeMode(val cliArg: String) {
+    DUPLEX("duplex"),
+    TX_ONLY("tx"),
+    RX_ONLY("rx"),
+    RECORD_UL_DL("record")
+}
+
+interface CallAudioBridge {
+    val rxPcm16k: Flow<ByteArray>
+    val errors: Flow<String>
+    val isConnected: StateFlow<Boolean>
+    suspend fun start(mode: BridgeMode = BridgeMode.DUPLEX): DialerResult<Unit>
+    fun enqueueTx48k(pcm48k: ByteArray)
+    fun flushTx()
+    suspend fun stop()
+}
+
+interface GeminiLiveClient {
+    val events: Flow<GeminiServerEvent>
+    suspend fun connect(apiKey: String, setup: GeminiSetupConfig): DialerResult<Unit>
+    suspend fun sendAudio16k(pcm16k: ByteArray)
+    suspend fun sendClientGreeting(prompt: String)
+    suspend fun sendToolResponse(id: String, name: String, result: String)
+    suspend fun disconnect()
+}
+
+interface LocalMonitor {
+    fun setEnabled(enable: Boolean)
+    fun write24k(pcm24k: ByteArray)
+    fun write16k(pcm16k: ByteArray)
+    fun flush()
+    fun stop()
+}
+
+interface GeminiLogger {
+    fun d(tag: String, message: String)
+    fun w(tag: String, message: String, error: Throwable? = null)
+
+    object NoOp : GeminiLogger {
+        override fun d(tag: String, message: String) = Unit
+        override fun w(tag: String, message: String, error: Throwable?) = Unit
+    }
+}

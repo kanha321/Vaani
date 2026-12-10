@@ -19,7 +19,8 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 - **Kotlin & Serialization:** `kotlinx-coroutines-android`, `kotlinx-serialization-json` (with `kotlin-serialization` plugin for Navigation 3 routes)
 - **Jetpack Compose + Material 3:** `androidx-compose-bom`, `androidx-compose-ui`, `androidx-compose-foundation`, `androidx-compose-material3` (`1.5.0-beta02`), `androidx-compose-material-icons-extended`, `androidx-activity-compose`, `androidx-lifecycle-runtime-compose`, `androidx-lifecycle-viewmodel-compose`, `androidx-core-ktx`
 - **Dependency Injection:** `io.insert-koin:koin-android`, `koin-androidx-compose` (`4.2.2`)
-- **Unit Testing (`testImplementation`):** `junit`, `truth`, `kotlinx-coroutines-test`, `turbine`, `koin-test`, `koin-test-junit4`
+- **Networking / Gemini Live WebSocket:** `com.squareup.okhttp3:okhttp` (`5.3.2`, aligned with `core-framework`'s Ktor OkHttp engine)
+- **Unit Testing (`testImplementation`):** `junit`, `truth`, `kotlinx-coroutines-test`, `turbine`, `koin-test`, `koin-test-junit4`, `com.squareup.okhttp3:mockwebserver` (`5.3.2`)
 - **UI Testing (`androidTestImplementation`, when needed):** `androidx-junit`, `androidx-compose-ui-test-junit4`, `androidx-compose-ui-test-manifest`
 
 ---
@@ -27,8 +28,8 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 ## 3. Standalone Uplink CLI (`uplink-cli/`) Dependencies
 | Category | Tool / Library | Purpose |
 |---|---|---|
-| **makedepends** | `/data/data/com.termux/files/usr/bin/clang` (`clang-21`) | On-device arm64 compilation of `uplink_play.c` via `uplink-cli/install.sh` |
-| **depends (Runtime)** | `/vendor/lib64/libpalclient.so` + `vendor.qti.hardware.pal@1.0::IPAL/default` | Qualcomm PAL HIDL client for opening `PAL_STREAM_VOICE_CALL_MUSIC` (`PCM114`) |
+| **makedepends** | `/data/data/com.termux/files/usr/bin/clang` (`clang-21`) | On-device arm64 compilation of `uplink_play.c` and `vaani_audio_bridge.c` via `uplink-cli/install.sh` |
+| **depends (Runtime)** | `/vendor/lib64/libpalclient.so` + `vendor.qti.hardware.pal@1.0::IPAL/default` | Qualcomm PAL HIDL client for opening `PAL_STREAM_VOICE_CALL_MUSIC` (`PCM114`, uplink) and `PAL_STREAM_VOICE_CALL_RECORD` (`DL_ONLY`, downlink) |
 | **optdepends (Runtime)** | `/data/data/com.termux/files/usr/bin/ffmpeg` (`8.0.1`) | Optional wrapper decoding in `uplink_play.sh` for MP3/M4A/OGG/OPUS/FLAC inputs |
 
 ---
@@ -36,6 +37,7 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 ## 4. Android Permissions & Hardware / Root Requirements
 ### Base Dialer App Permissions
 - `RoleManager.ROLE_DIALER` (Default Dialer registration for full `InCallService` binding)
+- `android.permission.INTERNET` — Gemini Live WebSocket (`BidiGenerateContent`) connection
 - `android.permission.CALL_PHONE` — initiate calls via `TelecomManager`
 - `android.permission.READ_PHONE_STATE` — SIM / phone account selection
 - `android.permission.ANSWER_PHONE_CALLS` — answer incoming calls cleanly
@@ -48,4 +50,4 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 
 ### Target Device Hardware & Privilege Notes (`marblein`)
 - **SoC / Platform:** Qualcomm `taro` (`ukee` SKU), PAL + AGM + ADSP audio stack (`Incall_Music` on `PCM114`).
-- **Root (`KernelSU` `u:r:ksu:s0`):** Required **only** by `uplink-cli/` (`/data/adb/ksu/bin/uplink_play`) because Enforcing SELinux restricts `hal_audio_hwservice` (`vendor.qti.hardware.pal::IPAL`) to `hal_audio_client` domains. The base dialer app itself runs as a normal unprivileged default-dialer app.
+- **Root (`KernelSU` `u:r:ksu:s0`):** Required by `uplink-cli/` binaries (`/data/adb/ksu/bin/uplink_play` and `/data/adb/ksu/bin/vaani_audio_bridge`) because Enforcing SELinux restricts `hal_audio_hwservice` (`vendor.qti.hardware.pal::IPAL`) to `hal_audio_client` domains. The base dialer UI itself runs as a standard unprivileged default-dialer app.

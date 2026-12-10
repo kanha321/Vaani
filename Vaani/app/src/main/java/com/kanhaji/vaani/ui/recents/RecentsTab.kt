@@ -23,8 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kanhaji.core.navigation.navigator.LocalNavigator
+import com.kanhaji.vaani.navigation.RecordingsHistoryNavScreen
+import com.kanhaji.vaani.navigation.TranscriptHistoryNavScreen
 import com.kanhaji.vaani.ui.recents.components.RecentCallRow
 import com.kanhaji.vaani.ui.recents.components.RecentsFilterChips
+import com.kanhaji.vaani.ui.recents.components.SwipeToDeleteRow
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -33,6 +37,7 @@ fun RecentsTab(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val navigator = LocalNavigator.current
 
     Column(modifier = modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -73,11 +78,28 @@ fun RecentsTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(state.entries, key = { it.id }) { entry ->
-                    RecentCallRow(
-                        entry = entry,
-                        onDial = { viewModel.dial(entry.number) },
-                        onDelete = { viewModel.deleteEntry(entry) }
-                    )
+                    val transcript = state.transcriptMatches[entry.id]
+                    val recording = state.recordingMatches[entry.id]
+                    SwipeToDeleteRow(
+                        itemKey = entry.id,
+                        onDelete = { viewModel.deleteEntry(entry) },
+                        modifier = Modifier.animateItem()
+                    ) {
+                        RecentCallRow(
+                            entry = entry,
+                            onDial = { viewModel.dial(entry.number) },
+                            recording = recording,
+                            playback = state.playback,
+                            onTogglePlayRecording = { recording?.let(viewModel::togglePlayRecording) },
+                            onOpenRecording = recording?.let { rec ->
+                                { navigator.navigate(RecordingsHistoryNavScreen(selectedRecordingId = rec.id)) }
+                            },
+                            transcript = transcript,
+                            onOpenTranscript = transcript?.let { sess ->
+                                { navigator.navigate(TranscriptHistoryNavScreen(selectedSessionId = sess.sessionId)) }
+                            }
+                        )
+                    }
                 }
             }
         }

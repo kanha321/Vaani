@@ -78,7 +78,11 @@ class AndroidCallController(
 
     override fun toggleMute() {
         val currentMuted = _callState.value?.isMuted ?: false
-        InCallBridgeRegistry.activeBridge?.applyMuted(!currentMuted)
+        setMuted(!currentMuted)
+    }
+
+    override fun setMuted(muted: Boolean) {
+        InCallBridgeRegistry.activeBridge?.applyMuted(muted)
     }
 
     override fun toggleHold() {

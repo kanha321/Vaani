@@ -51,11 +51,13 @@ fun CallToggleControl(
     checked: Boolean,
     icon: ImageVector,
     label: String,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledIconToggleButton(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = { onClick() },
             modifier = Modifier.size(56.dp)
         ) {

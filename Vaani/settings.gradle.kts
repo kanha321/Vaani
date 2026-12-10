@@ -1,3 +1,5 @@
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 pluginManagement {
     repositories {
         google {
@@ -19,8 +21,22 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
 rootProject.name = "Vaani"
 include(":app")
+
+val localCoreFramework = file("../../core-framework").takeIf { it.exists() }
+    ?: file("/home/kanhaji/Projects/core-framework").takeIf { it.exists() }
+
+if (localCoreFramework != null) {
+    includeBuild(localCoreFramework) {
+        name = "shared-core"
+        dependencySubstitution {
+            substitute(module("com.github.kanha321:core-framework")).using(project(":core"))
+            substitute(module("com.github.kanha321:feature-settings")).using(project(":feature:settings"))
+        }
+    }
+}

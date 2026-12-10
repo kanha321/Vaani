@@ -1,0 +1,58 @@
+package com.kanhaji.vaani.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kanhaji.vaani.domain.CallController
+import com.kanhaji.vaani.domain.CallLogRepository
+import com.kanhaji.vaani.domain.ContactsRepository
+import com.kanhaji.vaani.domain.DialerRoleChecker
+import com.kanhaji.vaani.model.DialerTab
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class DialerHomeViewModel(
+    private val roleChecker: DialerRoleChecker,
+    private val contactsRepository: ContactsRepository,
+    private val callLogRepository: CallLogRepository,
+    private val callController: CallController
+) : ViewModel() {
+
+    private val selectedTab = MutableStateFlow(DialerTab.KEYPAD)
+    private val permissionSnapshot = MutableStateFlow(readPermissions())
+
+    val uiState: StateFlow<DialerHomeUiState> = combine(
+        selectedTab,
+        permissionSnapshot,
+        callController.callState
+    ) { tab, perms, activeCall ->
+        perms.copy(selectedTab = tab, activeCall = activeCall)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), readPermissions())
+
+    init {
+        refreshEnvironment()
+    }
+
+    fun selectTab(tab: DialerTab) {
+        selectedTab.value = tab
+    }
+
+    fun refreshEnvironment() {
+        permissionSnapshot.value = readPermissions()
+        callController.refreshSims()
+        viewModelScope.launch {
+            contactsRepository.refresh()
+            callLogRepository.refresh()
+        }
+    }
+
+    private fun readPermissions(): DialerHomeUiState = DialerHomeUiState(
+        isDefaultDialer = roleChecker.isDefaultDialer(),
+        hasContactsPermission = roleChecker.hasContactsPermission(),
+        hasCallLogPermission = roleChecker.hasCallLogPermission(),
+        hasPhonePermissions = roleChecker.hasPhonePermissions()
+    )
+}

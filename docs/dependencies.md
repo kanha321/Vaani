@@ -9,15 +9,16 @@ Complete record of build-time, runtime, optional, and hardware/system dependenci
 |---|---|---|
 | **OpenJDK** | `21.0.13.1` (`/usr/lib/jvm/java-21-openjdk`) | Gradle JVM toolchain (`JAVA_HOME`) |
 | **Android SDK** | `/home/kanhaji/Android/Sdk` (`android-36`, `android-37.0`, build-tools `35.0.0`, `36.0.0`) | Android compilation, `d8`, `adb` |
-| **Gradle** | Wrapper (`./gradlew`, AGP 9.x / Kotlin 2.2+ / Compose BOM) | Android app build & JVM test runner |
+| **Gradle** | Wrapper (`./gradlew`, AGP `9.3.2` / Kotlin `2.2.10` / Compose BOM `2026.02.01`) | Android app build & JVM test runner |
 
 ---
 
 ## 2. Base Dialer App Dependencies (`depends`)
-Planned core libraries aligned with local workspace stack (no Hilt / annotation-processing DI):
-- **Kotlin & Coroutines:** `kotlinx-coroutines-android`
-- **Jetpack Compose + Material 3:** `androidx-compose-bom`, `androidx-compose-ui`, `androidx-compose-material3`, `androidx-activity-compose`, `androidx-lifecycle-viewmodel-compose`, `androidx-core-ktx`
-- **Dependency Injection:** `io.insert-koin:koin-android`, `koin-androidx-compose`
+Core libraries aligned with `singularity` and `core-framework` (no Hilt / annotation-processing DI):
+- **Shared Core Framework (`includeBuild("../../core-framework")`):** `com.github.kanha321:core-framework`, `com.github.kanha321:feature-settings` (provides `core:common`, `core:storage` / KSafe, `core:theme`, `core:designsystem`, `core:shell`, `core:navigation` / Navigation 3, `core:ui-components`, `core:update`, and `SettingsScreen`)
+- **Kotlin & Serialization:** `kotlinx-coroutines-android`, `kotlinx-serialization-json` (with `kotlin-serialization` plugin for Navigation 3 routes)
+- **Jetpack Compose + Material 3:** `androidx-compose-bom`, `androidx-compose-ui`, `androidx-compose-foundation`, `androidx-compose-material3` (`1.5.0-beta02`), `androidx-compose-material-icons-extended`, `androidx-activity-compose`, `androidx-lifecycle-runtime-compose`, `androidx-lifecycle-viewmodel-compose`, `androidx-core-ktx`
+- **Dependency Injection:** `io.insert-koin:koin-android`, `koin-androidx-compose` (`4.2.2`)
 - **Unit Testing (`testImplementation`):** `junit`, `truth`, `kotlinx-coroutines-test`, `turbine`, `koin-test`, `koin-test-junit4`
 - **UI Testing (`androidTestImplementation`, when needed):** `androidx-junit`, `androidx-compose-ui-test-junit4`, `androidx-compose-ui-test-manifest`
 
@@ -37,11 +38,13 @@ Planned core libraries aligned with local workspace stack (no Hilt / annotation-
 - `RoleManager.ROLE_DIALER` (Default Dialer registration for full `InCallService` binding)
 - `android.permission.CALL_PHONE` — initiate calls via `TelecomManager`
 - `android.permission.READ_PHONE_STATE` — SIM / phone account selection
+- `android.permission.ANSWER_PHONE_CALLS` — answer incoming calls cleanly
 - `android.permission.READ_CONTACTS` — display contact names/numbers
-- `android.permission.READ_CALL_LOG` / `WRITE_CALL_LOG` — show recent call history
-- `android.permission.MANAGE_OWN_CALLS` / `BIND_INCALL_SERVICE` (on `InCallService` declaration)
-- `android.permission.POST_NOTIFICATIONS` / `USE_FULL_SCREEN_INTENT` — incoming and ongoing call notifications
-- `android.permission.MODIFY_AUDIO_SETTINGS` — earpiece / speaker / Bluetooth audio routing during calls
+- `android.permission.READ_CALL_LOG` / `WRITE_CALL_LOG` — show and delete recent call history
+- `android.permission.MANAGE_OWN_CALLS` / `BIND_INCALL_SERVICE` (on `VaaniInCallService` declaration)
+- `android.permission.POST_NOTIFICATIONS` / `USE_FULL_SCREEN_INTENT` — incoming and ongoing `CallStyle` notifications
+- `android.permission.FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_PHONE_CALL` — ongoing `VaaniInCallService` foreground lifecycle
+- `android.permission.MODIFY_AUDIO_SETTINGS` / `WAKE_LOCK` / `VIBRATE` — earpiece / speaker / Bluetooth routing and in-call screen wake behavior
 
 ### Target Device Hardware & Privilege Notes (`marblein`)
 - **SoC / Platform:** Qualcomm `taro` (`ukee` SKU), PAL + AGM + ADSP audio stack (`Incall_Music` on `PCM114`).

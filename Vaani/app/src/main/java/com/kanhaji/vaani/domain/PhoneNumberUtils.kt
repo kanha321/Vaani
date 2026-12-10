@@ -1,0 +1,44 @@
+package com.kanhaji.vaani.domain
+
+object PhoneNumberUtils {
+
+    fun extractDigits(input: String): String =
+        input.filter { it.isDigit() }
+
+    fun normalizeDialInput(input: String): String =
+        input.filter { it.isDigit() || it == '+' || it == '*' || it == '#' || it == ',' || it == ';' }
+
+    fun numbersLikelyMatch(a: String, b: String): Boolean {
+        val da = extractDigits(a)
+        val db = extractDigits(b)
+        if (da.isEmpty() || db.isEmpty()) {
+            val ta = a.trim()
+            val tb = b.trim()
+            return ta.isNotEmpty() && ta.equals(tb, ignoreCase = true)
+        }
+        if (da == db) return true
+        val minLen = minOf(da.length, db.length)
+        if (minLen >= 10 && da.takeLast(10) == db.takeLast(10)) return true
+        if (minLen in 7..9 && (da.endsWith(db) || db.endsWith(da))) return true
+        return false
+    }
+
+    fun formatCallDuration(seconds: Long): String {
+        val safe = seconds.coerceAtLeast(0L)
+        val hrs = safe / 3600L
+        val mins = (safe % 3600L) / 60L
+        val secs = safe % 60L
+        return if (hrs > 0L) {
+            "%d:%02d:%02d".format(hrs, mins, secs)
+        } else {
+            "%d:%02d".format(mins, secs)
+        }
+    }
+
+    fun isUssdCode(number: String): Boolean {
+        val trimmed = number.trim()
+        return trimmed.length >= 3 &&
+            (trimmed.startsWith("*") || trimmed.startsWith("#")) &&
+            trimmed.endsWith("#")
+    }
+}

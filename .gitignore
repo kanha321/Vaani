@@ -1,0 +1,12 @@
+# Read-only third-party reference repositories (contain nested .git dirs)
+/references/
+
+# Locally built native test artifacts
+/uplink-cli/uplink_play
+*.o
+*.out
+
+# OS & editor files
+.DS_Store
+*.swp
+*~

@@ -30,9 +30,9 @@ Structure every test using **Arrange / Act / Assert (AAA)** and prefer multiple 
 
 ## 3. Fakeable Dependencies First
 Never hardcode static singletons or direct Android framework calls inside domain/viewmodel logic. Wrap Android/system APIs behind small Kotlin interfaces:
-- `ContactsRepository` (`FakeContactsRepository` in `app/src/test/`)
-- `CallLogRepository` (`FakeCallLogRepository` in `app/src/test/`)
-- `CallController` (`FakeCallController` in `app/src/test/`)
-- `DialerRoleChecker` (`FakeDialerRoleChecker` in `app/src/test/`)
+- `ContactsRepository` (`FakeContactsRepository` in `dialer/src/test/`)
+- `CallLogRepository` (`FakeCallLogRepository` in `dialer/src/test/`)
+- `CallController` (`FakeCallController` in `dialer/src/test/`)
+- `DialerRoleChecker` (`FakeDialerRoleChecker` in `dialer/src/test/`)
 
 Use fakes with in-memory collections and `MutableStateFlow` so ViewModels, state reducers, and Koin modules test cleanly without mocks or Robolectric wherever possible.

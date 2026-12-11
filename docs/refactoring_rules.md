@@ -38,7 +38,7 @@ Keep the orchestrator screen thin (`<Feature>Screen.kt`) with layout assembly an
 
 ## 4. Exemptions (> 150 Lines Allowed)
 Do not split purely to hit a line count if splitting fragments indivisible data or logic:
-1. **Test Suites:** Unit tests under `app/src/test/` (or inline `#ifdef TEST` / `#[cfg(test)]`) do not count against the 150-line production threshold.
+1. **Test Suites:** Unit tests under `<module>/src/test/` (or inline `#ifdef TEST` / `#[cfg(test)]`) do not count against the 150-line production threshold.
 2. **Static Mapping Tables:** Telecom cause-code maps, DTMF keycode tables, or country/formatting lookup tables.
 3. **Pure Sealed Hierarchies / Enums:** Exhaustive sealed state/event definitions when all variants belong to one closed contract.
 4. **Cohesive C / DSP / Header Parsers:** Single cohesive low-level routines (e.g., WAV RIFF chunk parser or audio frame streamer in `uplink-cli/`).

@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 interface CallTranscriptRepository {
-    suspend fun awaitLoaded() = Unit
     val isLoading: Flow<Boolean> get() = flowOf(false)
     val sessions: StateFlow<List<SavedCallTranscript>>
     suspend fun saveSession(session: SavedCallTranscript)

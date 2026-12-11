@@ -35,8 +35,6 @@ class FileCallRecordingRepository(
         }
     }
 
-    override suspend fun awaitLoaded() = initialLoad.join()
-
     override val recordings: StateFlow<List<SavedCallRecording>> = _recordings.asStateFlow()
 
     override fun createOutputFile(sessionId: String): File {
@@ -45,7 +43,7 @@ class FileCallRecordingRepository(
     }
 
     override suspend fun saveRecording(recording: SavedCallRecording) {
-        awaitLoaded()
+        initialLoad.join()
         withContext(dispatchers.io) {
             val finalized = storageBridge.finalizeFile(File(recording.filePath), recording)
             mutex.withLock {
@@ -60,7 +58,7 @@ class FileCallRecordingRepository(
     }
 
     override suspend fun deleteRecording(recordingId: String) {
-        awaitLoaded()
+        initialLoad.join()
         withContext(dispatchers.io) {
             mutex.withLock {
                 val target = _recordings.value.firstOrNull { it.id == recordingId }
@@ -73,7 +71,7 @@ class FileCallRecordingRepository(
     }
 
     override suspend fun clearAll() {
-        awaitLoaded()
+        initialLoad.join()
         withContext(dispatchers.io) {
             mutex.withLock {
                 _recordings.value.forEach { storageBridge.delete(it.filePath) }

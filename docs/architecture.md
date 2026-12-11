@@ -15,13 +15,11 @@ The `Vaani/` Gradle project builds `:dialer` (`com.kanhaji.vaani.dialer`), `:con
 
 Companion routes use a versioned, explicit intent targeting the owning package. The exported V1 entry activity has that package’s signature permission. All three APKs in a suite build use the same signing certificate. Public launchers use standard Android intents and open UI for the requested action. Each app performs provider operations under its own permissions. Only vDialer accesses its call artifact files or manages calls through Telecom. Contact details open vDialer recents for the selected contact’s numbers.
 
-The temporary `:app` migration APK keeps the installed application ID `com.kanhaji.vaani`. The legacy app and vDialer compile the same transfer source. Export from the old app and import in vDialer use Android’s document picker. Contacts, call history, and system messages already live in Android providers. vDialer reads the archive to restore available recordings, transcripts, and non-secret settings.
-
 ## 3. Layered app architecture
 Dependencies must flow strictly downward (`ui` → `di` / `data` → `domain` → `model`):
 
 ```text
-app/src/main/java/<package>/
+dialer/src/main/java/<package>/
 ├── model/          # Pure immutable data classes, enums, UI/call/Gemini state models (zero Android deps)
 ├── domain/         # Pure formatters, T9/number matchers, AudioResampler, GeminiProtocol, contracts
 ├── data/           # ContentResolver & KSafe repositories (Contacts, CallLog, Gemini settings)

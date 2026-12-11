@@ -32,13 +32,11 @@ class FileCallTranscriptRepository(
         }
     }
 
-    override suspend fun awaitLoaded() = initialLoad.join()
-
     override val sessions: StateFlow<List<SavedCallTranscript>> = _sessions.asStateFlow()
 
     override suspend fun saveSession(session: SavedCallTranscript) {
         if (session.lines.isEmpty()) return
-        awaitLoaded()
+        initialLoad.join()
         withContext(dispatchers.io) {
             mutex.withLock {
                 val updated = (listOf(session) + _sessions.value.filterNot { it.sessionId == session.sessionId })
@@ -51,7 +49,7 @@ class FileCallTranscriptRepository(
     }
 
     override suspend fun deleteSession(sessionId: String) {
-        awaitLoaded()
+        initialLoad.join()
         withContext(dispatchers.io) {
             mutex.withLock {
                 val updated = _sessions.value.filterNot { it.sessionId == sessionId }
@@ -62,7 +60,7 @@ class FileCallTranscriptRepository(
     }
 
     override suspend fun clearAll() {
-        awaitLoaded()
+        initialLoad.join()
         withContext(dispatchers.io) {
             mutex.withLock {
                 writeAll(emptyList())

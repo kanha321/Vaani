@@ -26,7 +26,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Vaani"
-include(":app", ":dialer", ":contacts", ":messages", ":suite-routes", ":suite-ui")
+include(":dialer", ":contacts", ":messages", ":suite-routes", ":suite-ui")
 
 val localCoreFramework = file("../../core-framework").takeIf { it.exists() }
     ?: file("/home/kanhaji/Projects/core-framework").takeIf { it.exists() }

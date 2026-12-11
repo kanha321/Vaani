@@ -6,7 +6,7 @@ Functional record of the three Vaani apps and the native cellular audio companio
 
 Browse vDialer, vContacts, and vMessages with the same 240 dp expanded heading as Singularity. The heading follows the drag, and list filters scroll with their content. Message threads use shorter headers to leave room for their controls. Back, dialing, and saving actions stay available.
 
-Loading indicators identify call history, recordings, transcripts, contact and phone-picker data, and messages while they load. Contact changes, call archive transfers, Gemini connection, and SMS/MMS operations show progress while work is in flight.
+Loading indicators identify call history, recordings, transcripts, contact and phone-picker data, and messages while they load. Contact changes, Gemini connection, and SMS/MMS operations show progress while work is in flight.
 
 ## 1. vDialer (`com.kanhaji.vaani.dialer`)
 A simple, reliable Android Dialer built on `core-framework` (Navigation 3, `AppTheme`, `AnimatedBackground`, `ShellScaffold`, `ScreenScaffold`, and `feature:settings`) with no bloat:
@@ -43,11 +43,7 @@ The New message button slides down after 32 dp of inbox scrolling toward older c
 
 Browse provider-backed conversations with contact names, timestamps, a search field for conversations and their latest previews, and an unread filter. The inbox, composer, and chat bubbles use filled Material 3 colors from the Vaani theme. Start a thread by phone number or contact. Threads group messages by day, support long-press text copying, and expose the image picker in the composer. vMessages requests the default SMS role and implements outgoing SMS, multipart SMS, SIM selection, SMS delivery, MMS download and image attachment sending, unread indicators, and notification links. The app can open the system messaging handler while its role is inactive.
 
-## 4. Legacy transfer
-
-Export from the original Vaani package and import in vDialer using Android’s document picker. The archive carries recordings, transcripts, and non-secret dialer and appearance settings. Enter the Gemini key and select any recording folder in vDialer after import.
-
-## 5. Native tools (`uplink-cli/`)
+## 4. Native tools (`uplink-cli/`)
 ### Cellular Call Uplink Audio Injector (`/data/adb/ksu/bin/uplink_play`)
 - Injects raw signed 16-bit LE PCM, uncompressed 16-bit mono/stereo WAV files, or generated sine tones (`--tone`) directly into an active cellular/IMS call's **`Voice_Call_Tx`** uplink via Qualcomm PAL `PAL_STREAM_VOICE_CALL_MUSIC` (`Incall_Music`, `PCM114`).
 - Supports volume gain (`-v 0.0..1.0`), looping (`-l`), stdin raw PCM streaming (`--raw -`), configurable DSP write chunks (`--chunk-ms`), and clean `SIGINT`/`SIGTERM` stop/close teardown.

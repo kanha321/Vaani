@@ -25,7 +25,6 @@ import com.kanhaji.feature.settings.presentation.components.TopBarGroup
 import com.kanhaji.feature.settings.presentation.event.SettingsUiEvent
 import com.kanhaji.feature.settings.presentation.screen.SettingsDialogs
 import com.kanhaji.feature.settings.presentation.viewmodel.SettingsViewModel
-import com.kanhaji.vaani.transfer.CallTransferAction
 import com.kanhaji.vaani.ui.components.ExpandableContent
 import com.kanhaji.vaani.ui.settings.components.GeminiSettingsDialogs
 import com.kanhaji.vaani.ui.settings.components.GeminiSettingsGroup
@@ -81,7 +80,6 @@ fun VaaniSettingsScreen(
                 onSelectRecordingDir = vaaniViewModel::selectRecordingDirUri,
                 modifier = Modifier.padding(bottom = 20.dp)
             )
-            CallTransferAction(importing = true, theme = themeViewModel)
             ThemeGroup(
                 settings = themeState.settings,
                 onEvent = onThemeEvent,

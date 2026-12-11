@@ -17,6 +17,8 @@ import com.kanhaji.vaani.domain.PhoneNumberUtils
 import com.kanhaji.vaani.model.ActiveCallPhase
 import com.kanhaji.vaani.model.AiCallStatus
 import com.kanhaji.vaani.model.CallRecordingStatus
+import com.kanhaji.vaani.ui.components.ExpandableContent
+import com.kanhaji.vaani.ui.components.VaaniStatusPill
 import com.kanhaji.vaani.ui.incall.components.AiCallControls
 import com.kanhaji.vaani.ui.incall.components.AiErrorBanner
 import com.kanhaji.vaani.ui.incall.components.AudioRouteDialog
@@ -50,18 +52,21 @@ fun InCallScreen(
         } else if (call.phase == ActiveCallPhase.ACTIVE) {
             Column(
                 modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (state.recording.status == CallRecordingStatus.RECORDING) {
-                    androidx.compose.material3.Text(
-                        text = "● REC ${PhoneNumberUtils.formatCallDuration(state.recording.elapsedSeconds)}",
-                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.error
-                    )
+                ExpandableContent(visible = state.recording.status == CallRecordingStatus.RECORDING) {
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(bottom = 10.dp)) {
+                        VaaniStatusPill(
+                            text = "● REC ${PhoneNumberUtils.formatCallDuration(state.recording.elapsedSeconds)}",
+                            tint = androidx.compose.material3.MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
-                state.recording.errorMessage?.takeIf { it.isNotBlank() }?.let { recErr ->
-                    AiErrorBanner(message = recErr, onDismiss = viewModel::clearRecordingError)
+                val recErr = state.recording.errorMessage?.takeIf { it.isNotBlank() }
+                ExpandableContent(visible = recErr != null) {
+                    Column(modifier = Modifier.padding(bottom = 10.dp)) {
+                        AiErrorBanner(message = recErr.orEmpty(), onDismiss = viewModel::clearRecordingError)
+                    }
                 }
                 AiCallControls(
                     aiSession = state.aiSession,
@@ -70,13 +75,15 @@ fun InCallScreen(
                     onToggleMonitor = viewModel::toggleAiMonitor,
                     onClearError = viewModel::clearAiError
                 )
-                if (state.aiSession.status == AiCallStatus.IDLE || state.aiSession.status == AiCallStatus.ERROR) {
-                    InCallDiagnosticsPanel(
-                        diagnostics = state.diagnostics,
-                        onToggleTest = viewModel::toggleDiagnosticsTest,
-                        onToggleMonitor = viewModel::toggleDiagnosticsMonitor,
-                        onClearError = viewModel::clearDiagnosticsError
-                    )
+                ExpandableContent(visible = state.aiSession.status == AiCallStatus.IDLE || state.aiSession.status == AiCallStatus.ERROR) {
+                    Column(modifier = Modifier.padding(top = 12.dp)) {
+                        InCallDiagnosticsPanel(
+                            diagnostics = state.diagnostics,
+                            onToggleTest = viewModel::toggleDiagnosticsTest,
+                            onToggleMonitor = viewModel::toggleDiagnosticsMonitor,
+                            onClearError = viewModel::clearDiagnosticsError
+                        )
+                    }
                 }
             }
         } else if (call.phase == ActiveCallPhase.RINGING && state.autoAnswerSecondsLeft != null) {

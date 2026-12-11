@@ -131,11 +131,15 @@ class FakeCallController : CallController {
 class FakeDialerRoleChecker(
     var defaultDialer: Boolean = true,
     var contactsGranted: Boolean = true,
+    var writeContactsGranted: Boolean = true,
     var callLogGranted: Boolean = true,
-    var phoneGranted: Boolean = true
+    var phoneGranted: Boolean = true,
+    var smsGranted: Boolean = true
 ) : DialerRoleChecker {
     override fun isDefaultDialer(): Boolean = defaultDialer
     override fun hasContactsPermission(): Boolean = contactsGranted
+    override fun hasWriteContactsPermission(): Boolean = writeContactsGranted
     override fun hasCallLogPermission(): Boolean = callLogGranted
     override fun hasPhonePermissions(): Boolean = phoneGranted
+    override fun hasSmsPermissions(): Boolean = smsGranted
 }

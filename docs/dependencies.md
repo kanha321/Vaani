@@ -13,13 +13,14 @@ Complete record of build-time, runtime, optional, and hardware/system dependenci
 
 ---
 
-## 2. Base Dialer App Dependencies (`depends`)
+## 2. Android Suite Dependencies (`depends`)
 Core libraries aligned with `singularity` and `core-framework` (no Hilt / annotation-processing DI):
 - **Shared Core Framework (`includeBuild("../../core-framework")`):** `com.github.kanha321:core-framework`, `com.github.kanha321:feature-settings` (provides `core:common`, `core:storage` / KSafe, `core:theme`, `core:designsystem`, `core:shell`, `core:navigation` / Navigation 3, `core:ui-components`, `core:update`, and `SettingsScreen`)
 - **Kotlin & Serialization:** `kotlinx-coroutines-android`, `kotlinx-serialization-json` (with `kotlin-serialization` plugin for Navigation 3 routes)
 - **Jetpack Compose + Material 3:** `androidx-compose-bom`, `androidx-compose-ui`, `androidx-compose-foundation`, `androidx-compose-material3` (`1.5.0-beta02`), `androidx-compose-material-icons-extended`, `androidx-activity-compose`, `androidx-lifecycle-runtime-compose`, `androidx-lifecycle-viewmodel-compose`, `androidx-core-ktx`
 - **Dependency Injection:** `io.insert-koin:koin-android`, `koin-androidx-compose` (`4.2.2`)
 - **Networking / Gemini Live WebSocket:** `com.squareup.okhttp3:okhttp` (`5.3.2`, aligned with `core-framework`'s Ktor OkHttp engine)
+- **MMS PDU codec (vMessages only):** `com.klinkerapps:android-smsmms:5.2.6` supplies PDU types, parsing, composition and provider persistence. vMessages uses Android `SmsManager` for sending and downloading and its own scoped FileProvider for PDU exchange.
 - **Unit Testing (`testImplementation`):** `junit`, `truth`, `kotlinx-coroutines-test`, `turbine`, `koin-test`, `koin-test-junit4`, `com.squareup.okhttp3:mockwebserver` (`5.3.2`)
 - **UI Testing (`androidTestImplementation`, when needed):** `androidx-junit`, `androidx-compose-ui-test-junit4`, `androidx-compose-ui-test-manifest`
 
@@ -41,8 +42,11 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 - `android.permission.CALL_PHONE` — initiate calls via `TelecomManager`
 - `android.permission.READ_PHONE_STATE` — SIM / phone account selection
 - `android.permission.ANSWER_PHONE_CALLS` — answer incoming calls cleanly
-- `android.permission.READ_CONTACTS` — display contact names/numbers
+- `android.permission.READ_CONTACTS` / `WRITE_CONTACTS` — display, create, edit, favorite, and delete contacts in-app
 - `android.permission.READ_CALL_LOG` / `WRITE_CALL_LOG` — show and delete recent call history
+- vMessages requests `ROLE_SMS` and the `READ_SMS`, `SEND_SMS`, `RECEIVE_SMS`, `RECEIVE_MMS`, and `RECEIVE_WAP_PUSH` permissions. Its delivery receivers and respond-via-message service require the respective Android broadcast/service permissions.
+- vContacts owns `WRITE_CONTACTS`. vDialer owns call-log read/write access. vDialer and vMessages can read contacts for phone-number lookups with user permission.
+- Each suite APK declares its own signature permission for the V1 companion activity. Build corresponding APKs with the same signing certificate.
 - `android.permission.MANAGE_OWN_CALLS` / `BIND_INCALL_SERVICE` (on `VaaniInCallService` declaration)
 - `android.permission.POST_NOTIFICATIONS` / `USE_FULL_SCREEN_INTENT` — incoming and ongoing `CallStyle` notifications
 - `android.permission.FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_PHONE_CALL` — ongoing `VaaniInCallService` foreground lifecycle

@@ -1,10 +1,14 @@
 # Features & Project Scope
 
-Functional record of implemented capabilities and the minimal base dialer scope. This document describes what features exist and how they work (never use this file for changelogs or bug-fix history).
+Functional record of the three Vaani apps and the native cellular audio companion.
 
 ---
 
-## 1. Base Dialer (`Vaani/`)
+Browse vDialer, vContacts, and vMessages with the same 240 dp expanded heading as Singularity. The heading follows the drag, and list filters scroll with their content. Message threads use shorter headers to leave room for their controls. Back, dialing, and saving actions stay available.
+
+Loading indicators identify call history, recordings, transcripts, contact and phone-picker data, and messages while they load. Contact changes, call archive transfers, Gemini connection, and SMS/MMS operations show progress while work is in flight.
+
+## 1. vDialer (`com.kanhaji.vaani.dialer`)
 A simple, reliable Android Dialer built on `core-framework` (Navigation 3, `AppTheme`, `AnimatedBackground`, `ShellScaffold`, `ScreenScaffold`, and `feature:settings`) with no bloat:
 
 1. **Default Dialer Role & Telecom Integration (`telecom/`):**
@@ -12,10 +16,11 @@ A simple, reliable Android Dialer built on `core-framework` (Navigation 3, `AppT
    - Places calls via `TelecomManager`, handles `tel:` `ACTION_DIAL`/`ACTION_VIEW` intents in `MainActivity`, and supports dual-SIM account selection (both pre-dial on Keypad and Telecom `STATE_SELECT_PHONE_ACCOUNT` modal).
 2. **Keypad (`ui/keypad/`):**
    - Standard numeric DTMF dial pad (`0–9`, `*`, `#`, long-press `+`), backspace/long-press clear, clipboard paste, DTMF `ToneGenerator` audio + haptic feedback, dual-SIM switcher, and T9 contact suggestions.
+   - Open the inline keypad from the floating button on Recents. The header, search field, filters, and keypad animate as the layout changes. Scroll through all calls in the selected filter above the keypad. Entering digits shows matching calls with their call details, recordings, and transcripts where available, plus matching numbers from contacts without a corresponding call. Incoming dial links open the keypad with the supplied number filled in.
 3. **Recents (`ui/recents/`):**
    - Chronological list from `CallLog.Calls` with duplicate-row collapsing, resolved contact names, timestamps, durations, SIM slot indicators, filter chips (`All`, `Missed`, `Incoming`, `Outgoing`), search, swipe/button entry deletion, and one-tap redial.
-4. **Contacts (`ui/contacts/`):**
-   - Searchable alphabetical list (favorites pinned first) from `ContactsContract.CommonDataKinds.Phone`, tapping to dial directly or choose from a multi-number picker dialog.
+   - Recents opens by default. The keypad button slides down after 32 dp of scrolling toward older calls and returns after 32 dp in the opposite direction or at the top. Recordings, transcripts, and settings stay available in the top bar.
+4. **Companion actions:** The Contacts button next to Recents search opens the contacts list. Long-press a recent call card to open an existing contact, prefill a new contact, or open a message thread. T9 and caller identification use Android contacts.
 5. **In-Call & Incoming Call Experience (`VaaniInCallService` + `InCallActivity`):**
    - Displays caller name/number, call state (`Choose SIM`, `Dialing`, `Incoming call`, `Active`, `On hold`, `Disconnecting`, `Call ended`), SIM badge, and live elapsed timer.
    - Controls: Answer, Decline/End Call, Mute Mic, Audio Route (`Earpiece` / `Speaker` / `Bluetooth` / `Wired Headset` via `CallEndpoint` on API 34+ and `CallAudioState` on API 31–33), Hold/Resume, and In-Call DTMF keypad.
@@ -24,15 +29,25 @@ A simple, reliable Android Dialer built on `core-framework` (Navigation 3, `AppT
    - Integrated `SettingsScreen` appearance/theme options from `core-framework` (MaterialKolor theme mode, seed color, palette style, AMOLED mode, animated backgrounds, parallax, and UI scaling).
    - **Gemini AI** section (`VaaniSettingsScreen`) storing an encrypted **Gemini API Key** via `KSafeProvider.secure`, Live model (`gemini-4-live` default, `gemini-4-live-translate`, `gemini-3.8-live`, `gemini-3.8-live-extended-thinking`), Thinking level (`MINIMAL` default for `gemini-4-*`), Voice (`Puck` default), custom system instructions, optional local monitor `AudioTrack`, and auto-mute microphone toggle.
 7. **Gemini Live Call Assistant (`ai/` + `ui/incall/`):**
+   - Call context sent to Gemini includes the last four digits of phone numbers longer than four digits. Vaani omits shorter numbers and display names containing digits from Gemini prompts.
    - **Answer with Gemini** action on incoming (`RINGING`) calls that pre-connects Gemini Live WebSocket in parallel with Telecom answer, opens the root audio bridge on `ACTIVE`, optionally mutes the handset mic, and triggers a spoken caller-aware opening greeting.
    - **Let Gemini Talk / Take Over** toggle and real-time caller/Gemini transcript panel (`AiTranscriptPanel`) during `ACTIVE` calls, with barge-in ring-buffer flushing on `serverContent.interrupted` and clean session teardown on call end or user takeover.
 
-### Explicitly Out of Scope for Current Milestone
-No SMS/messaging client, no post-call WAV recording storage UI, and no multi-party call merging UI yet.
+## 2. vContacts (`com.kanhaji.vaani.contacts`)
 
----
+Search and browse contacts, manage favorites, and view or edit contacts in Android’s Contacts Provider. The Add contact floating button opens the contact editor. Open the dialer or a message thread for a selected number. Long-press a contact card to open contact details or start a message. Open vDialer recents filtered to the contact’s phone numbers for call history and recordings.
 
-## 2. Implemented Tools (`uplink-cli/`)
+## 3. vMessages (`com.kanhaji.vaani.messages`)
+
+The New message button slides down after 32 dp of inbox scrolling toward older conversations. It slides back in after 32 dp toward newer conversations or as soon as the list reaches the top.
+
+Browse provider-backed conversations with contact names, timestamps, a search field for conversations and their latest previews, and an unread filter. The inbox, composer, and chat bubbles use filled Material 3 colors from the Vaani theme. Start a thread by phone number or contact. Threads group messages by day, support long-press text copying, and expose the image picker in the composer. vMessages requests the default SMS role and implements outgoing SMS, multipart SMS, SIM selection, SMS delivery, MMS download and image attachment sending, unread indicators, and notification links. The app can open the system messaging handler while its role is inactive.
+
+## 4. Legacy transfer
+
+Export from the original Vaani package and import in vDialer using Android’s document picker. The archive carries recordings, transcripts, and non-secret dialer and appearance settings. Enter the Gemini key and select any recording folder in vDialer after import.
+
+## 5. Native tools (`uplink-cli/`)
 ### Cellular Call Uplink Audio Injector (`/data/adb/ksu/bin/uplink_play`)
 - Injects raw signed 16-bit LE PCM, uncompressed 16-bit mono/stereo WAV files, or generated sine tones (`--tone`) directly into an active cellular/IMS call's **`Voice_Call_Tx`** uplink via Qualcomm PAL `PAL_STREAM_VOICE_CALL_MUSIC` (`Incall_Music`, `PCM114`).
 - Supports volume gain (`-v 0.0..1.0`), looping (`-l`), stdin raw PCM streaming (`--raw -`), configurable DSP write chunks (`--chunk-ms`), and clean `SIGINT`/`SIGTERM` stop/close teardown.

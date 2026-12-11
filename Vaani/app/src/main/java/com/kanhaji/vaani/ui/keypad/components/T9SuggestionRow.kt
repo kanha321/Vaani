@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kanhaji.core.designsystem.feedback.rememberHapticClick
 import com.kanhaji.vaani.model.Contact
+import com.kanhaji.vaani.ui.components.VaaniOutlinedCard
 
 @Composable
 fun T9SuggestionList(
@@ -38,11 +38,10 @@ fun T9SuggestionList(
     ) {
         items(suggestions, key = { it.id }) { contact ->
             val primaryNumber = contact.phones.firstOrNull()?.number.orEmpty()
-            Surface(
+            VaaniOutlinedCard(
                 onClick = { if (primaryNumber.isNotEmpty()) onFillNumber(primaryNumber) },
                 enabled = primaryNumber.isNotEmpty(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f),
+                cornerRadius = 14.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -53,7 +52,7 @@ fun T9SuggestionList(
                         Text(
                             text = contact.displayName,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -66,7 +65,7 @@ fun T9SuggestionList(
                         }
                     }
                     if (primaryNumber.isNotEmpty()) {
-                        IconButton(onClick = { onDialNumber(primaryNumber) }) {
+                        IconButton(onClick = rememberHapticClick { onDialNumber(primaryNumber) }) {
                             Icon(
                                 imageVector = Icons.Filled.Call,
                                 contentDescription = "Call ${contact.displayName}",

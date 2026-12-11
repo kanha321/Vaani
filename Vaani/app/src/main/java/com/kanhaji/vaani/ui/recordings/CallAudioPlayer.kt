@@ -1,6 +1,7 @@
 package com.kanhaji.vaani.ui.recordings
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
@@ -9,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class RecordingPlaybackState(
@@ -27,59 +29,94 @@ class CallAudioPlayer(
 
     private var player: MediaPlayer? = null
     private var tickerJob: Job? = null
+    private var pausedByUser = false
+    private var activeRecordingId: String? = null
 
+    @Synchronized
     fun togglePlay(recordingId: String, filePath: String) {
-        val current = _playback.value
-        val activePlayer = player
-        if (current.activeId == recordingId && activePlayer != null) {
-            if (current.isPlaying) {
-                runCatching { activePlayer.pause() }
+        val currentPlayer = player
+        if (activeRecordingId == recordingId && currentPlayer != null) {
+            if (!pausedByUser) {
+                pausedByUser = true
+                runCatching { currentPlayer.pause() }
                 tickerJob?.cancel()
-                _playback.value = current.copy(isPlaying = false, positionMs = activePlayer.currentPosition.toLong())
-            } else {
-                runCatching { activePlayer.start() }
-                startTicker(recordingId, activePlayer)
+                val dur = runCatching { currentPlayer.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
+                val pos = runCatching { currentPlayer.currentPosition.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
+                _playback.value = RecordingPlaybackState(recordingId, isPlaying = false, positionMs = pos, durationMs = dur)
+                return
+            } else if (runCatching { currentPlayer.start(); true }.getOrDefault(false)) {
+                pausedByUser = false
+                startTicker(recordingId, currentPlayer)
+                return
             }
-            return
         }
+
         stop()
         runCatching {
             val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
                 if (filePath.startsWith("content://") && context != null) {
-                    setDataSource(context, Uri.parse(filePath))
+                    context.contentResolver.openFileDescriptor(Uri.parse(filePath), "r")?.use { pfd ->
+                        setDataSource(pfd.fileDescriptor)
+                    } ?: setDataSource(context, Uri.parse(filePath))
                 } else {
                     setDataSource(filePath)
                 }
                 prepare()
-                setOnCompletionListener { stop() }
+                setOnCompletionListener { if (player === this) stop() }
+                setOnErrorListener { _, _, _ -> if (player === this) stop(); true }
                 start()
             }
             player = mp
+            activeRecordingId = recordingId
+            pausedByUser = false
             startTicker(recordingId, mp)
         }.onFailure {
             stop()
         }
     }
 
+    @Synchronized
     fun stop() {
         tickerJob?.cancel()
         tickerJob = null
-        runCatching { player?.stop() }
-        runCatching { player?.release() }
+        val mp = player
         player = null
+        activeRecordingId = null
+        pausedByUser = false
+        if (mp != null) {
+            runCatching { mp.setOnCompletionListener(null); mp.setOnErrorListener(null) }
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.reset() }
+            runCatching { mp.release() }
+        }
         _playback.value = RecordingPlaybackState()
     }
 
     private fun startTicker(recordingId: String, mp: MediaPlayer) {
         tickerJob?.cancel()
         tickerJob = scope.launch {
-            while (true) {
+            var idleChecks = 0
+            while (isActive && player === mp && !pausedByUser) {
                 val dur = runCatching { mp.duration.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
                 val pos = runCatching { mp.currentPosition.toLong() }.getOrDefault(0L).coerceAtLeast(0L)
                 val playing = runCatching { mp.isPlaying }.getOrDefault(false)
-                _playback.value = RecordingPlaybackState(recordingId, playing, pos, dur)
-                if (!playing) break
-                delay(250L)
+                _playback.value = RecordingPlaybackState(recordingId, isPlaying = true, positionMs = pos, durationMs = dur)
+                if (!playing) {
+                    idleChecks++
+                    if (idleChecks >= 3) {
+                        stop()
+                        break
+                    }
+                } else {
+                    idleChecks = 0
+                }
+                delay(200L)
             }
         }
     }

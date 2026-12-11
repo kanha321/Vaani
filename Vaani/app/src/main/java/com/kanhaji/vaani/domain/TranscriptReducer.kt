@@ -34,20 +34,24 @@ object TranscriptReducer {
     )
 
     fun buildSystemInstruction(basePrompt: String, call: ActiveCallState): String {
-        val callerLabel = call.contactName?.takeIf { it.isNotBlank() } ?: call.number.ifBlank { "Unknown caller" }
-        val numberNote = if (call.number.isNotBlank() && callerLabel != call.number) " (${call.number})" else ""
+        val callerLabel = callerNameForGemini(call) ?: "Unknown caller"
+        val digits = PhoneNumberUtils.extractDigits(call.number)
         return buildString {
             append(basePrompt.trim())
             append("\nCaller on the line: ")
             append(callerLabel)
-            append(numberNote)
+            if (digits.length > VISIBLE_PHONE_DIGITS) {
+                append(" (phone number ends in ")
+                append(digits.takeLast(VISIBLE_PHONE_DIGITS))
+                append(")")
+            }
             append(". Respond briefly and naturally as in a live phone conversation.")
             append(" You can end the phone call using the end_call tool: call end_call after a brief goodbye whenever the caller or user asks to cut, hang up, or end the call, or finishes with a clear final goodbye.")
         }
     }
 
     fun buildOpeningGreetingPrompt(call: ActiveCallState, autoAnswered: Boolean = false): String {
-        val callerName = call.contactName?.takeIf { it.isNotBlank() }
+        val callerName = callerNameForGemini(call)
         val who = callerName ?: "the caller"
         return if (autoAnswered) {
             "The incoming call from $who rang unanswered and you automatically picked up before voicemail. Greet them warmly, mention that the owner isn't available to pick up right now, and ask if you can take a message or help."
@@ -57,6 +61,9 @@ object TranscriptReducer {
             "The incoming phone call just connected. Greet the caller politely, mention you are answering on the user's behalf, and ask who is calling and how you can help."
         }
     }
+
+    private fun callerNameForGemini(call: ActiveCallState): String? =
+        call.contactName?.takeIf { it.isNotBlank() && it.none(Char::isDigit) }
 
     private fun mergeText(existing: String, incoming: String): String {
         val base = existing.trimEnd()
@@ -70,4 +77,5 @@ object TranscriptReducer {
 
     private val PUNCTUATION = setOf('.', ',', '!', '?', ':', ';', '\'')
     private const val MAX_ENTRIES = 80
+    private const val VISIBLE_PHONE_DIGITS = 4
 }

@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.SmartToy
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +31,7 @@ import com.kanhaji.core.designsystem.feedback.rememberHapticClick
 import com.kanhaji.vaani.model.ActiveCallPhase
 import com.kanhaji.vaani.model.ActiveCallState
 import com.kanhaji.vaani.model.AudioRoute
+import com.kanhaji.vaani.ui.components.VaaniOutlinedButton
 
 @Composable
 fun InCallControls(
@@ -56,9 +56,10 @@ fun InCallControls(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            FilledTonalButton(
-                onClick = rememberHapticClick(onAnswerWithGemini),
+            VaaniOutlinedButton(
+                onClick = onAnswerWithGemini,
                 enabled = !aiPreparing,
+                active = true,
                 shape = CircleShape
             ) {
                 Icon(Icons.Outlined.SmartToy, contentDescription = null, modifier = Modifier.size(18.dp))

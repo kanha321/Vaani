@@ -1,6 +1,5 @@
 package com.kanhaji.vaani.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kanhaji.core.designsystem.animations.AppAnimations
 import com.kanhaji.core.designsystem.tokens.Metrics
 import com.kanhaji.core.navigation.navigator.LocalNavigator
 import com.kanhaji.core.shell.state.TopBarStyle
@@ -32,6 +30,8 @@ import com.kanhaji.feature.settings.presentation.components.TopBarGroup
 import com.kanhaji.feature.settings.presentation.event.SettingsUiEvent
 import com.kanhaji.feature.settings.presentation.screen.SettingsDialogs
 import com.kanhaji.feature.settings.presentation.viewmodel.SettingsViewModel
+import com.kanhaji.vaani.transfer.CallTransferAction
+import com.kanhaji.vaani.ui.components.ExpandableContent
 import com.kanhaji.vaani.ui.settings.components.GeminiSettingsDialogs
 import com.kanhaji.vaani.ui.settings.components.GeminiSettingsGroup
 import com.kanhaji.vaani.ui.settings.components.RecordingSettingsGroup
@@ -108,16 +108,15 @@ fun VaaniSettingsScreen(
                 onSelectRecordingDir = vaaniViewModel::selectRecordingDirUri,
                 modifier = Modifier.padding(bottom = 20.dp)
             )
+            CallTransferAction(importing = false, theme = themeViewModel)
             ThemeGroup(
                 settings = themeState.settings,
                 onEvent = onThemeEvent,
                 modifier = Modifier.padding(bottom = 20.dp)
             )
-            AnimatedVisibility(
+            ExpandableContent(
                 visible = !themeState.settings.isDynamicColor &&
-                    themeState.settings.paletteStyle != PaletteStyle.Monochrome,
-                enter = AppAnimations.expandFadeEnter,
-                exit = AppAnimations.shrinkFadeExit
+                    themeState.settings.paletteStyle != PaletteStyle.Monochrome
             ) {
                 Box(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
                     SeedColorSection(settings = themeState.settings, onEvent = onThemeEvent)

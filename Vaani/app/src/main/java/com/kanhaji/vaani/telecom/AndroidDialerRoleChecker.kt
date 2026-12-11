@@ -24,10 +24,15 @@ class AndroidDialerRoleChecker(private val context: Context) : DialerRoleChecker
 
     override fun hasContactsPermission(): Boolean = isGranted(Manifest.permission.READ_CONTACTS)
 
+    override fun hasWriteContactsPermission(): Boolean = isGranted(Manifest.permission.WRITE_CONTACTS)
+
     override fun hasCallLogPermission(): Boolean = isGranted(Manifest.permission.READ_CALL_LOG)
 
     override fun hasPhonePermissions(): Boolean =
         isGranted(Manifest.permission.CALL_PHONE) && isGranted(Manifest.permission.READ_PHONE_STATE)
+
+    override fun hasSmsPermissions(): Boolean =
+        isGranted(Manifest.permission.READ_SMS) && isGranted(Manifest.permission.SEND_SMS)
 
     private fun isGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

@@ -15,11 +15,14 @@ object VaaniConstants {
 
     val RUNTIME_PERMISSIONS = listOf(
         Manifest.permission.READ_CONTACTS,
+        Manifest.permission.WRITE_CONTACTS,
         Manifest.permission.READ_CALL_LOG,
         Manifest.permission.WRITE_CALL_LOG,
         Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_PHONE_STATE,
         Manifest.permission.ANSWER_PHONE_CALLS,
+        Manifest.permission.READ_SMS,
+        Manifest.permission.SEND_SMS,
         Manifest.permission.POST_NOTIFICATIONS
     )
 }

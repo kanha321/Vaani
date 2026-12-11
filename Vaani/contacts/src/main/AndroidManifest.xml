@@ -1,0 +1,28 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <permission android:name="com.kanhaji.vaani.contacts.permission.OPEN_SCREEN" android:protectionLevel="signature" />
+    <application android:name=".ContactsApplication" android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Vaani">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.APP_CONTACTS" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" /><action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.item/contact" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.INSERT" /><category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/contact" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".PhonePickerActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PICK" /><category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/phone_v2" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".SuiteEntryV1Activity" android:exported="true" android:permission="com.kanhaji.vaani.contacts.permission.OPEN_SCREEN" android:launchMode="singleTop" />
+    </application>
+</manifest>

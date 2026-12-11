@@ -26,6 +26,7 @@ interface CallRecordingStorageBridge {
 }
 
 interface CallRecordingRepository {
+    suspend fun awaitLoaded() = Unit
     val recordings: StateFlow<List<SavedCallRecording>>
     fun createOutputFile(sessionId: String): File
     suspend fun saveRecording(recording: SavedCallRecording)

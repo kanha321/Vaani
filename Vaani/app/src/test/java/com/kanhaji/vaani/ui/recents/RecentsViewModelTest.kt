@@ -55,7 +55,8 @@ class RecentsViewModelTest {
         val vm = RecentsViewModel(repo, controller)
 
         // Act
-        vm.deleteEntry(entry)
+        vm.stageDelete(entry)
+        vm.commitDelete(entry)
         mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
 
         // Assert
@@ -122,6 +123,31 @@ class RecentsViewModelTest {
             assertThat(state.recordingMatches).doesNotContainKey(1L)
             assertThat(state.transcriptMatches[2L]?.sessionId).isEqualTo("sess-2")
             assertThat(state.recordingMatches[2L]?.id).isEqualTo("rec-2")
+        }
+    }
+
+    @Test
+    fun stageDeleteAndRestore_addsEntryBackWithoutDeletingFromRepository() = runTest {
+        val e1 = CallLogEntry(10L, rowIds = listOf(10L), number = "999", displayName = "Amit", direction = CallDirection.INCOMING, timestampMs = 5000L, durationSeconds = 12L)
+        val e2 = CallLogEntry(20L, rowIds = listOf(20L), number = "888", displayName = "Neha", direction = CallDirection.OUTGOING, timestampMs = 4000L, durationSeconds = 20L)
+        val repo = FakeCallLogRepository(listOf(e1, e2))
+        val vm = RecentsViewModel(repo, FakeCallController())
+
+        vm.uiState.test {
+            awaitItem()
+            vm.stageDelete(e1)
+            val staged = expectMostRecentItem()
+            assertThat(staged.entries.map { it.id }).containsExactly(20L)
+            assertThat(repo.deletedRowIds).isEmpty()
+
+            vm.restoreDeleted(e1)
+            val restored = expectMostRecentItem()
+            assertThat(restored.entries.map { it.id }).containsExactly(10L, 20L).inOrder()
+
+            // Even after restore, committing e1 is a safe no-op because it was un-staged.
+            vm.commitDelete(e1)
+            mainDispatcherRule.testDispatcher.scheduler.advanceUntilIdle()
+            assertThat(repo.deletedRowIds).isEmpty()
         }
     }
 }

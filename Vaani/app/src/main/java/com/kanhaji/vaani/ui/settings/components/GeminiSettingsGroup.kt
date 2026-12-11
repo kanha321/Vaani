@@ -1,5 +1,6 @@
 package com.kanhaji.vaani.ui.settings.components
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PhoneCallback
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
@@ -19,6 +20,7 @@ import com.kanhaji.core.ui.components.item.SettingsDivider
 import com.kanhaji.core.ui.components.item.SettingsSection
 import com.kanhaji.core.ui.components.item.SettingsSwitchItem
 import com.kanhaji.vaani.model.GeminiConfig
+import com.kanhaji.vaani.ui.components.ExpandableContent
 
 @Composable
 fun GeminiSettingsGroup(
@@ -49,9 +51,11 @@ fun GeminiSettingsGroup(
             )
             SettingsDivider()
             SettingsActionItem(title = "Live Model", subtitle = config.modelId, icon = Icons.Outlined.SmartToy, onClick = onEditModel)
-            if (config.modelId.startsWith("gemini-4")) {
-                SettingsDivider()
-                SettingsActionItem(title = "Thinking Level", subtitle = config.thinkingLevel, icon = Icons.Outlined.Psychology, onClick = onEditThinkingLevel)
+            ExpandableContent(visible = config.modelId.startsWith("gemini-4")) {
+                Column {
+                    SettingsDivider()
+                    SettingsActionItem(title = "Thinking Level", subtitle = config.thinkingLevel, icon = Icons.Outlined.Psychology, onClick = onEditThinkingLevel)
+                }
             }
             SettingsDivider()
             SettingsActionItem(title = "Voice", subtitle = config.voiceName, icon = Icons.Outlined.RecordVoiceOver, onClick = onEditVoice)
@@ -65,22 +69,24 @@ fun GeminiSettingsGroup(
                 subtitle = if (!config.hasApiKey) "Add an API key above to arm auto-answer" else "Pick up unanswered calls before carrier voicemail",
                 icon = Icons.AutoMirrored.Outlined.PhoneCallback
             )
-            if (config.autoAnswerEnabled) {
-                SettingsDivider()
-                val delayText = if (config.autoAnswerDelaySeconds == 0) "Instant (0s)" else "${config.autoAnswerDelaySeconds} seconds"
-                SettingsActionItem(
-                    title = "Ring Delay Before Answer",
-                    subtitle = delayText,
-                    icon = Icons.Outlined.Timer,
-                    onClick = onEditAutoAnswerDelay
-                )
-                SettingsDivider()
-                SettingsActionItem(
-                    title = "Auto-Answer Callers",
-                    subtitle = config.autoAnswerScope.label,
-                    icon = Icons.Outlined.FilterList,
-                    onClick = onEditAutoAnswerScope
-                )
+            ExpandableContent(visible = config.autoAnswerEnabled) {
+                Column {
+                    SettingsDivider()
+                    val delayText = if (config.autoAnswerDelaySeconds == 0) "Instant (0s)" else "${config.autoAnswerDelaySeconds} seconds"
+                    SettingsActionItem(
+                        title = "Ring Delay Before Answer",
+                        subtitle = delayText,
+                        icon = Icons.Outlined.Timer,
+                        onClick = onEditAutoAnswerDelay
+                    )
+                    SettingsDivider()
+                    SettingsActionItem(
+                        title = "Auto-Answer Callers",
+                        subtitle = config.autoAnswerScope.label,
+                        icon = Icons.Outlined.FilterList,
+                        onClick = onEditAutoAnswerScope
+                    )
+                }
             }
             SettingsDivider()
             SettingsSwitchItem(

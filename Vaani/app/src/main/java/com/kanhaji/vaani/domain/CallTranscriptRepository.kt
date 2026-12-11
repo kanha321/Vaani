@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 interface CallTranscriptRepository {
+    suspend fun awaitLoaded() = Unit
     val sessions: StateFlow<List<SavedCallTranscript>>
     suspend fun saveSession(session: SavedCallTranscript)
     suspend fun deleteSession(sessionId: String)

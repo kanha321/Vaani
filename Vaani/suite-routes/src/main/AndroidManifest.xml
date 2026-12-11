@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.kanhaji.vaani.dialer" />
+        <package android:name="com.kanhaji.vaani.contacts" />
+        <package android:name="com.kanhaji.vaani.messages" />
+        <intent><action android:name="android.intent.action.DIAL" /></intent>
+        <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
+        <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="smsto" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.APP_CONTACTS" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.APP_MESSAGING" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="content" android:host="com.android.contacts" /></intent>
+        <intent><action android:name="android.intent.action.EDIT" /><data android:scheme="content" android:host="com.android.contacts" /></intent>
+        <intent><action android:name="android.intent.action.INSERT" /><data android:scheme="content" android:host="com.android.contacts" /></intent>
+    </queries>
+    <uses-permission android:name="com.kanhaji.vaani.dialer.permission.OPEN_SCREEN" />
+    <uses-permission android:name="com.kanhaji.vaani.contacts.permission.OPEN_SCREEN" />
+    <uses-permission android:name="com.kanhaji.vaani.messages.permission.OPEN_SCREEN" />
+</manifest>

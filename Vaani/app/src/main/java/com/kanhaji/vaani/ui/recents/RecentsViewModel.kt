@@ -7,6 +7,7 @@ import com.kanhaji.vaani.domain.CallLogFilter
 import com.kanhaji.vaani.domain.CallLogRepository
 import com.kanhaji.vaani.domain.CallRecordingRepository
 import com.kanhaji.vaani.domain.CallTranscriptRepository
+import com.kanhaji.vaani.domain.PendingDeleteStore
 import com.kanhaji.vaani.domain.RecordingMatcher
 import com.kanhaji.vaani.domain.TranscriptMatcher
 import com.kanhaji.vaani.model.CallHistoryFilter
@@ -32,13 +33,20 @@ class RecentsViewModel(
 ) : ViewModel() {
 
     private val audioPlayer = playerFactory(viewModelScope)
+    private val deleteStore = PendingDeleteStore<Long, CallLogEntry>(viewModelScope, { it.id }) { entry ->
+        callLogRepository.deleteEntries(entry.rowIds)
+    }
     private val filterFlow = MutableStateFlow(CallHistoryFilter.ALL)
     private val queryFlow = MutableStateFlow("")
     private val refreshingFlow = MutableStateFlow(false)
     private val errorFlow = MutableStateFlow<String?>(null)
 
+    private val visibleCallsFlow = combine(callLogRepository.calls, deleteStore.staged) { calls, staged ->
+        if (staged.isEmpty()) calls else calls.filterNot { it.id in staged }
+    }
+
     private val filteredCallsFlow = combine(
-        callLogRepository.calls,
+        visibleCallsFlow,
         filterFlow,
         queryFlow,
         transcriptRepository.sessions,
@@ -70,11 +78,6 @@ class RecentsViewModel(
 
     fun togglePlayRecording(recording: SavedCallRecording) = audioPlayer.togglePlay(recording.id, recording.filePath)
 
-    override fun onCleared() {
-        audioPlayer.stop()
-        super.onCleared()
-    }
-
     fun selectFilter(filter: CallHistoryFilter) { filterFlow.value = filter }
 
     fun updateQuery(query: String) { queryFlow.value = query }
@@ -104,7 +107,15 @@ class RecentsViewModel(
         }
     }
 
-    fun deleteEntry(entry: CallLogEntry) {
-        viewModelScope.launch { callLogRepository.deleteEntries(entry.rowIds) }
+    fun stageDelete(entry: CallLogEntry) = deleteStore.stage(entry)
+
+    fun restoreDeleted(entry: CallLogEntry) = deleteStore.restore(entry)
+
+    fun commitDelete(entry: CallLogEntry) = deleteStore.commit(entry)
+
+    override fun onCleared() {
+        deleteStore.commitAllPending()
+        audioPlayer.stop()
+        super.onCleared()
     }
 }

@@ -9,8 +9,12 @@ import com.kanhaji.vaani.ai.LocalAudioMonitor
 import com.kanhaji.vaani.ai.OkHttpGeminiLiveClient
 import com.kanhaji.vaani.data.AndroidCallLogRepository
 import com.kanhaji.vaani.data.AndroidCallRecordingStorageBridge
+import com.kanhaji.vaani.data.AndroidContactWriteRepository
 import com.kanhaji.vaani.data.AndroidContactsRepository
 import com.kanhaji.vaani.data.AndroidSimProvider
+import com.kanhaji.vaani.data.AndroidSmsRepository
+import com.kanhaji.vaani.data.ContactExtrasReader
+import com.kanhaji.vaani.data.AndroidContactExtrasReader
 import com.kanhaji.vaani.data.FileCallRecordingRepository
 import com.kanhaji.vaani.data.FileCallTranscriptRepository
 import com.kanhaji.vaani.data.KSafeGeminiSettingsRepository
@@ -20,19 +24,24 @@ import com.kanhaji.vaani.domain.CallLogRepository
 import com.kanhaji.vaani.domain.CallRecordingRepository
 import com.kanhaji.vaani.domain.CallRecordingStorageBridge
 import com.kanhaji.vaani.domain.CallTranscriptRepository
+import com.kanhaji.vaani.domain.ContactWriteRepository
 import com.kanhaji.vaani.domain.ContactsRepository
 import com.kanhaji.vaani.domain.DialerRoleChecker
 import com.kanhaji.vaani.domain.GeminiLiveClient
 import com.kanhaji.vaani.domain.GeminiLogger
 import com.kanhaji.vaani.domain.GeminiSettingsRepository
 import com.kanhaji.vaani.domain.LocalMonitor
+import com.kanhaji.vaani.domain.SmsRepository
 import com.kanhaji.vaani.telecom.AndroidCallController
 import com.kanhaji.vaani.telecom.AndroidDialerRoleChecker
 import com.kanhaji.vaani.telecom.RootCallAudioBridge
 import com.kanhaji.vaani.ui.contacts.ContactsViewModel
+import com.kanhaji.vaani.ui.contacts.detail.ContactDetailViewModel
+import com.kanhaji.vaani.ui.contacts.edit.ContactEditViewModel
 import com.kanhaji.vaani.ui.home.DialerHomeViewModel
 import com.kanhaji.vaani.ui.incall.InCallViewModel
 import com.kanhaji.vaani.ui.keypad.KeypadViewModel
+import com.kanhaji.vaani.ui.messages.SmsThreadViewModel
 import com.kanhaji.vaani.ui.recents.RecentsViewModel
 import com.kanhaji.vaani.ui.recordings.CallAudioPlayer
 import com.kanhaji.vaani.ui.recordings.RecordingsViewModel
@@ -49,6 +58,15 @@ val vaaniDataModule = module {
     single { AndroidSimProvider(androidContext()) }
     single<ContactsRepository> {
         AndroidContactsRepository(androidContext(), androidContext().contentResolver, get())
+    }
+    single<ContactExtrasReader> {
+        AndroidContactExtrasReader(androidContext(), androidContext().contentResolver, get())
+    }
+    single<ContactWriteRepository> {
+        AndroidContactWriteRepository(androidContext(), androidContext().contentResolver, get(), get())
+    }
+    single<SmsRepository> {
+        AndroidSmsRepository(androidContext(), androidContext().contentResolver, get())
     }
     single<CallLogRepository> {
         AndroidCallLogRepository(androidContext(), androidContext().contentResolver, get(), get(), get())
@@ -92,6 +110,9 @@ val vaaniViewModelModule = module {
     viewModel { KeypadViewModel(get(), get()) }
     viewModel { RecentsViewModel(get(), get(), get(), get()) { CallAudioPlayer(it, getOrNull()) } }
     viewModel { ContactsViewModel(get(), get()) }
+    viewModel { ContactDetailViewModel(get(), get(), get(), get(), get(), get(), get()) { CallAudioPlayer(it, getOrNull()) } }
+    viewModel { ContactEditViewModel(get(), get()) }
+    viewModel { SmsThreadViewModel(get(), get(), get(), get()) }
     viewModel { InCallViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { VaaniSettingsViewModel(get()) }
     viewModel { TranscriptHistoryViewModel(get()) }

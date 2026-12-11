@@ -9,16 +9,19 @@ import com.kanhaji.vaani.ai.AiCallSessionOrchestrator
 import com.kanhaji.vaani.ai.AudioDiagnosticsController
 import com.kanhaji.vaani.ai.AutoAnswerCoordinator
 import com.kanhaji.vaani.ai.CallRecorderCoordinator
+import com.kanhaji.vaani.data.ContactExtrasReader
 import com.kanhaji.vaani.domain.CallAudioBridge
 import com.kanhaji.vaani.domain.CallController
 import com.kanhaji.vaani.domain.CallLogRepository
 import com.kanhaji.vaani.domain.CallRecordingRepository
 import com.kanhaji.vaani.domain.CallTranscriptRepository
+import com.kanhaji.vaani.domain.ContactWriteRepository
 import com.kanhaji.vaani.domain.ContactsRepository
 import com.kanhaji.vaani.domain.DialerRoleChecker
 import com.kanhaji.vaani.domain.GeminiLiveClient
 import com.kanhaji.vaani.domain.GeminiSettingsRepository
 import com.kanhaji.vaani.domain.LocalMonitor
+import com.kanhaji.vaani.domain.SmsRepository
 import com.kanhaji.vaani.testutil.FakeCallAudioBridge
 import com.kanhaji.vaani.testutil.FakeCallController
 import com.kanhaji.vaani.testutil.FakeCallLogRepository
@@ -32,9 +35,12 @@ import com.kanhaji.vaani.testutil.FakeLocalMonitor
 import com.kanhaji.vaani.testutil.MainDispatcherRule
 import com.kanhaji.vaani.testutil.TestDispatchers
 import com.kanhaji.vaani.ui.contacts.ContactsViewModel
+import com.kanhaji.vaani.ui.contacts.detail.ContactDetailViewModel
+import com.kanhaji.vaani.ui.contacts.edit.ContactEditViewModel
 import com.kanhaji.vaani.ui.home.DialerHomeViewModel
 import com.kanhaji.vaani.ui.incall.InCallViewModel
 import com.kanhaji.vaani.ui.keypad.KeypadViewModel
+import com.kanhaji.vaani.ui.messages.SmsThreadViewModel
 import com.kanhaji.vaani.ui.recents.RecentsViewModel
 import com.kanhaji.vaani.ui.recordings.RecordingsViewModel
 import com.kanhaji.vaani.ui.settings.VaaniSettingsViewModel
@@ -83,6 +89,9 @@ class KoinGraphVerificationTest {
             single<LocalMonitor> { FakeLocalMonitor() }
             single<CallTranscriptRepository> { FakeCallTranscriptRepository() }
             single<CallRecordingRepository> { FakeCallRecordingRepository() }
+            single<ContactExtrasReader> { ContactExtrasReader.Empty }
+            single<ContactWriteRepository> { ContactWriteRepository.NoOp }
+            single<SmsRepository> { SmsRepository.NoOp }
             single { CallRecorderCoordinator(get(), get(), get(), get()) }
             single { AiCallSessionOrchestrator(get(), get(), get(), get(), get(), get()) }
             single { AudioDiagnosticsController(get(), get(), get()) }
@@ -98,6 +107,9 @@ class KoinGraphVerificationTest {
         assertThat(koin.get<KeypadViewModel>()).isNotNull()
         assertThat(koin.get<RecentsViewModel>()).isNotNull()
         assertThat(koin.get<ContactsViewModel>()).isNotNull()
+        assertThat(koin.get<ContactDetailViewModel>()).isNotNull()
+        assertThat(koin.get<ContactEditViewModel>()).isNotNull()
+        assertThat(koin.get<SmsThreadViewModel>()).isNotNull()
         assertThat(koin.get<InCallViewModel>()).isNotNull()
         assertThat(koin.get<VaaniSettingsViewModel>()).isNotNull()
         assertThat(koin.get<TranscriptHistoryViewModel>()).isNotNull()

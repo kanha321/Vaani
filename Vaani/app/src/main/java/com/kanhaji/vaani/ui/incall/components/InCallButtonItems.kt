@@ -1,5 +1,6 @@
 package com.kanhaji.vaani.ui.incall.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -10,10 +11,11 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.PhoneInTalk
-import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconToggleButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -55,10 +57,22 @@ fun CallToggleControl(
     onClick: () -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledIconToggleButton(
+        val accent = MaterialTheme.colorScheme.primary
+        val borderColor = when {
+            !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+            checked -> accent
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        }
+        OutlinedIconToggleButton(
             checked = checked,
             enabled = enabled,
             onCheckedChange = { onClick() },
+            border = BorderStroke(if (checked) 1.5.dp else 1.dp, borderColor),
+            colors = IconButtonDefaults.outlinedIconToggleButtonColors(
+                containerColor = Color.Transparent,
+                checkedContainerColor = Color.Transparent,
+                checkedContentColor = accent
+            ),
             modifier = Modifier.size(56.dp)
         ) {
             Icon(icon, contentDescription = label)

@@ -3,7 +3,8 @@ package com.kanhaji.vaani.model
 data class SimAccount(
     val id: String,
     val label: String,
-    val slotIndex: Int
+    val slotIndex: Int,
+    val subscriptionId: Int? = null
 )
 
 enum class AudioRoute {

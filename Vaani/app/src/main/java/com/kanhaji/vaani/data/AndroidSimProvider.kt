@@ -26,6 +26,7 @@ class AndroidSimProvider(private val context: Context) {
                     (sub.iccId != null && handle.id.contains(sub.iccId, ignoreCase = true))
             }
             val slot = matchedSub?.simSlotIndex ?: index
+            val subId = matchedSub?.subscriptionId
             val carrier = matchedSub?.displayName?.toString()?.takeIf { it.isNotBlank() }
                 ?: runCatching { telecomManager.getPhoneAccount(handle)?.label?.toString() }.getOrNull()
                     ?.takeIf { it.isNotBlank() }
@@ -33,7 +34,8 @@ class AndroidSimProvider(private val context: Context) {
             SimAccount(
                 id = handle.id,
                 label = "SIM ${slot + 1} · $carrier",
-                slotIndex = slot
+                slotIndex = slot,
+                subscriptionId = subId
             )
         }
     }

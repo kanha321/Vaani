@@ -39,6 +39,8 @@ interface CallController {
 interface DialerRoleChecker {
     fun isDefaultDialer(): Boolean
     fun hasContactsPermission(): Boolean
+    fun hasWriteContactsPermission(): Boolean = hasContactsPermission()
     fun hasCallLogPermission(): Boolean
     fun hasPhonePermissions(): Boolean
+    fun hasSmsPermissions(): Boolean = true
 }

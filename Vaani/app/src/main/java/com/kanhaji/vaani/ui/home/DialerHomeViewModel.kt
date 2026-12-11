@@ -62,7 +62,9 @@ class DialerHomeViewModel(
     private fun readPermissions(): DialerHomeUiState = DialerHomeUiState(
         isDefaultDialer = roleChecker.isDefaultDialer(),
         hasContactsPermission = roleChecker.hasContactsPermission(),
+        hasWriteContactsPermission = roleChecker.hasWriteContactsPermission(),
         hasCallLogPermission = roleChecker.hasCallLogPermission(),
-        hasPhonePermissions = roleChecker.hasPhonePermissions()
+        hasPhonePermissions = roleChecker.hasPhonePermissions(),
+        hasSmsPermissions = roleChecker.hasSmsPermissions()
     )
 }

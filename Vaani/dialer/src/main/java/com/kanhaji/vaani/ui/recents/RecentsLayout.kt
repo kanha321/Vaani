@@ -64,7 +64,7 @@ internal fun RecentsLayout(
                 Box(Modifier.weight(1f)) {
                     list(
                         top * (1f - progress) + 8.dp - 4.dp * progress,
-                        bottom * (1f - progress) + 82.dp - 74.dp * progress
+                        bottom * (1f - progress) + 142.dp - 134.dp * progress
                     )
                 }
                 transition.AnimatedVisibility(

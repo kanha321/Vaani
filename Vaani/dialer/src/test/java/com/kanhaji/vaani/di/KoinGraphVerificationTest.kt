@@ -54,7 +54,7 @@ class KoinGraphVerificationTest {
     @Test
     fun vaaniModules_verify_hasNoMissingDependencies() {
         val fullTestModule = module {
-            includes(vaaniDataModule, vaaniAiModule, vaaniTelecomModule, vaaniViewModelModule)
+            includes(vaaniDataModule, vaaniAiModule, vaaniTelecomModule, vaaniViewModelModule, schedulingModule, assistantModule)
         }
 
         fullTestModule.verify(
@@ -62,7 +62,8 @@ class KoinGraphVerificationTest {
                 Context::class,
                 ContentResolver::class,
                 AppDispatchers::class,
-                KSafeProvider::class
+                KSafeProvider::class,
+                Function0::class
             )
         )
     }

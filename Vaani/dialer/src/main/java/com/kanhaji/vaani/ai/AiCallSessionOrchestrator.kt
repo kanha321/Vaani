@@ -51,10 +51,18 @@ class AiCallSessionOrchestrator(
         }
     }
 
-    fun startOnActiveCall(call: ActiveCallState) = launchSession(call, AiCallStatus.CONNECTING) { gen, key, cfg ->
-        when (val result = geminiClient.connect(key, TranscriptReducer.buildSetupConfig(cfg, call))) {
+    fun startOnActiveCall(call: ActiveCallState, draft: com.kanhaji.vaani.model.scheduling.ScheduleDraft? = null) = launchSession(call, AiCallStatus.CONNECTING) { gen, key, cfg ->
+        val setup = TranscriptReducer.buildSetupConfig(cfg, call)
+        val instructions = draft?.let { com.kanhaji.vaani.domain.scheduling.OutboundPrompt.build(it) }
+        val outboundSetup = if (instructions == null) setup else setup.copy(
+            modelId = setup.modelId.takeUnless { it.contains("translate") } ?: GeminiConfig.DEFAULT_MODEL,
+            systemInstruction = instructions
+        )
+        when (val result = geminiClient.connect(key, outboundSetup)) {
             is DialerResult.Failure -> setError(gen, call.callId, result.error.toUserMessage())
-            is DialerResult.Success -> runRelay(gen, call, cfg, sendGreeting = false)
+            is DialerResult.Success -> if (draft == null || callController.callState.value?.let { it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE } == true) {
+                runRelay(gen, call, cfg, sendGreeting = draft != null, scheduled = draft != null)
+            } else Unit
         }
     }
 
@@ -97,9 +105,9 @@ class AiCallSessionOrchestrator(
         }
     }
 
-    private suspend fun runRelay(gen: Long, call: ActiveCallState, cfg: GeminiConfig, sendGreeting: Boolean, autoAnswered: Boolean = false) =
+    private suspend fun runRelay(gen: Long, call: ActiveCallState, cfg: GeminiConfig, sendGreeting: Boolean, autoAnswered: Boolean = false, scheduled: Boolean = false) =
         relay.runBridgeLoop(
-            call = call, autoMuteMic = cfg.autoMuteMic, monitorLocally = _state.value.localMonitorEnabled, sendGreeting = sendGreeting, autoAnswered = autoAnswered,
+            scheduled = scheduled, call = call, autoMuteMic = cfg.autoMuteMic, monitorLocally = _state.value.localMonitorEnabled, sendGreeting = sendGreeting, autoAnswered = autoAnswered,
             isCurrentSession = { sessionGen.get() == gen },
             onStatus = { status -> if (sessionGen.get() == gen) _state.update { it.copy(status = status) } },
             onTranscript = ::appendTranscript,

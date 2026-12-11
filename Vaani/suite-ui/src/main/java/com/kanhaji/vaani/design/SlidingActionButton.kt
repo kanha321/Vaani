@@ -22,6 +22,11 @@ import com.kanhaji.core.designsystem.feedback.rememberHapticClick
 
 @Composable
 fun SlidingActionButton(visible: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) {
+    SlidingActions(visible) { SuiteActionButton(icon, label, onClick) }
+}
+
+@Composable
+fun SlidingActions(visible: Boolean, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val bottomInset = WindowInsets.navigationBars.getBottom(density)
     val slideDistance = bottomInset + with(density) { 16.dp.roundToPx() }
@@ -34,14 +39,19 @@ fun SlidingActionButton(visible: Boolean, icon: ImageVector, label: String, onCl
             it + slideDistance
         }
     ) {
-        FloatingActionButton(
-            onClick = rememberHapticClick(onClick),
-            modifier = Modifier.size(56.dp),
-            shape = RoundedCornerShape(16.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ) {
-            Icon(icon, contentDescription = label)
-        }
+        content()
+    }
+}
+
+@Composable
+fun SuiteActionButton(icon: ImageVector, label: String, onClick: () -> Unit, secondary: Boolean = false) {
+    FloatingActionButton(
+        onClick = rememberHapticClick(onClick),
+        modifier = Modifier.size(if (secondary) 48.dp else 56.dp),
+        shape = RoundedCornerShape(16.dp),
+        containerColor = if (secondary) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primary,
+        contentColor = if (secondary) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimary
+    ) {
+        Icon(icon, contentDescription = label)
     }
 }

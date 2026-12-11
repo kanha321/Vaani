@@ -1,6 +1,8 @@
 package com.kanhaji.vaani.domain
 
 import java.util.Base64
+import com.kanhaji.vaani.domain.assistant.AssistantTools
+import com.kanhaji.vaani.domain.scheduling.OutboundTools
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -42,10 +44,16 @@ object GeminiProtocol {
                         putJsonArray("parts") { add(buildJsonObject { put("text", config.systemInstruction) }) }
                     }
                 }
-                put("tools", GeminiLiveTools.buildToolsSetupArray())
-                putJsonObject("inputAudioTranscription") {}
+                put("tools", when {
+                    config.personalAssistant -> AssistantTools.declarations()
+                    config.outbound -> OutboundTools.declarations()
+                    else -> GeminiLiveTools.buildToolsSetupArray()
+                })
+                if (!config.personalAssistant) putJsonObject("inputAudioTranscription") {}
                 putJsonObject("outputAudioTranscription") {}
-                putJsonObject("sessionResumption") { config.resumptionHandle?.let { put("handle", it) } }
+                if (!config.personalAssistant) {
+                    putJsonObject("sessionResumption") { config.resumptionHandle?.let { put("handle", it) } }
+                }
                 putJsonObject("contextWindowCompression") {
                     put("triggerTokens", 6000)
                     putJsonObject("slidingWindow") { put("targetTokens", 3000) }
@@ -65,6 +73,10 @@ object GeminiProtocol {
             }
         }.toString()
     }
+
+    fun buildRealtimeTextJson(text: String): String = buildJsonObject {
+        putJsonObject("realtimeInput") { put("text", text) }
+    }.toString()
 
     fun buildClientContentJson(prompt: String): String = buildJsonObject {
         putJsonObject("clientContent") {

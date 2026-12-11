@@ -123,7 +123,11 @@ class GeminiProtocolTest {
         """.trimIndent()
         val events = GeminiProtocol.parseServerEvents(toolCallJson)
         val callEvent = events.filterIsInstance<GeminiServerEvent.ToolCall>().single()
-        assertThat(callEvent.calls.single()).isEqualTo(GeminiFunctionCall("call_7", "end_call", "caller said bye"))
+        val call = callEvent.calls.single()
+        assertThat(call.id).isEqualTo("call_7")
+        assertThat(call.name).isEqualTo("end_call")
+        assertThat(call.reason).isEqualTo("caller said bye")
+        assertThat(call.arguments?.get("reason")?.jsonPrimitive?.content).isEqualTo("caller said bye")
         val cancelEvent = events.filterIsInstance<GeminiServerEvent.ToolCallCancellation>().single()
         assertThat(cancelEvent.ids).containsExactly("call_6")
     }

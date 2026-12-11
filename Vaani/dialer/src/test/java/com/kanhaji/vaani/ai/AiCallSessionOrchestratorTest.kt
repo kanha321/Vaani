@@ -37,6 +37,26 @@ class AiCallSessionOrchestratorTest {
         phase = ActiveCallPhase.RINGING
     )
 
+    @Test
+    fun startOnActiveCall_verifiedSchedule_loadsTaskBeforeOpeningConversation() = runTest {
+        val active = ringingCall().copy(phase = ActiveCallPhase.ACTIVE)
+        val controller = FakeCallController().apply { setActiveCall(active) }
+        val client = FakeGeminiLiveClient()
+        val ai = createOrchestrator(controller, client = client)
+        val draft = com.kanhaji.vaani.model.scheduling.ScheduleDraft(
+            active.number, 1, 0, 1000, "UTC", "Ask when the parcel arrives", "The parcel is blue",
+            "Finish when a date is given", "", 1, false
+        )
+        ai.startOnActiveCall(active, draft)
+        val prompt = client.connectCalls.single().second.systemInstruction
+        assertThat(prompt).contains(draft.goal)
+        assertThat(prompt).contains(draft.allowedInfo)
+        assertThat(prompt).contains(draft.endCondition)
+        assertThat(prompt).doesNotContain(active.number)
+        assertThat(client.sentGreetings.single()).contains("saved task")
+        ai.stopSession()
+    }
+
     private fun createOrchestrator(
         callController: FakeCallController = FakeCallController(),
         settingsRepo: FakeGeminiSettingsRepository = FakeGeminiSettingsRepository(),

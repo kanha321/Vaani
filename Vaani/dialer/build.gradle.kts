@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -43,7 +44,11 @@ android {
     }
 }
 
+ksp { arg("room.schemaLocation", file("schemas").absolutePath) }
+
 dependencies {
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
     implementation(project(":suite-ui"))
     implementation(project(":suite-routes"))
     implementation(libs.core.framework)

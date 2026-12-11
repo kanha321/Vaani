@@ -100,5 +100,7 @@ val vaaniModules = listOf(
     vaaniDataModule,
     vaaniAiModule,
     vaaniTelecomModule,
-    vaaniViewModelModule
+    vaaniViewModelModule,
+    schedulingModule,
+    assistantModule
 )

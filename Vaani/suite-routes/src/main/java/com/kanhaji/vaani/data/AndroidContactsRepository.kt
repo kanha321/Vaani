@@ -38,9 +38,11 @@ class AndroidContactsRepository(
     private val index = ContactsIndex()
     @Volatile private var observerRegistered = false
 
+    private var refreshJob: kotlinx.coroutines.Job? = null
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
-            scope.launch { refresh() }
+            refreshJob?.cancel()
+            refreshJob = scope.launch { kotlinx.coroutines.delay(2000); refresh() }
         }
     }
 
@@ -69,17 +71,18 @@ class AndroidContactsRepository(
         val byId = LinkedHashMap<String, MutableContactBuilder>()
         val projection = arrayOf(
             ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
-            ContactsContract.Contacts.PHOTO_THUMBNAIL_URI, ContactsContract.Contacts.STARRED
+            ContactsContract.Contacts.PHOTO_THUMBNAIL_URI, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.LOOKUP_KEY
         )
         contentResolver.query(ContactsContract.Contacts.CONTENT_URI, projection, null, null, null)?.use { rows ->
             while (rows.moveToNext()) {
                 val id = rows.getString(0) ?: continue
-                byId[id] = MutableContactBuilder(id, rows.getString(1).orEmpty(), rows.getString(2), rows.getInt(3) == 1)
+                byId[id] = MutableContactBuilder(id, rows.getString(1).orEmpty(), rows.getString(2), rows.getInt(3) == 1, rows.getString(4) ?: id)
             }
         }
         val phoneProjection = arrayOf(
             ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER,
-            ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL
+            ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL,
+            ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY, ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER
         )
         contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, phoneProjection, null, null, null)?.use { rows ->
             while (rows.moveToNext()) {
@@ -88,7 +91,7 @@ class AndroidContactsRepository(
                 val label = ContactsContract.CommonDataKinds.Phone.getTypeLabel(
                     context.resources, rows.getInt(2), rows.getString(3)
                 ).toString()
-                builder.addPhone(number, label)
+                builder.addPhone(number, label, rows.getInt(2), rows.getInt(4) != 0, rows.getString(5))
             }
         }
         return byId.values.map { it.build() }
@@ -111,19 +114,19 @@ class AndroidContactsRepository(
         val id: String,
         val displayName: String,
         val photoUri: String?,
-        val isStarred: Boolean
+        val isStarred: Boolean, val lookupKey: String
     ) {
-        private val seenDigits = HashSet<String>()
-        private val phones = mutableListOf<ContactPhone>()
+        private val byNumber = linkedMapOf<String, ContactPhone>()
+        private val phones get() = byNumber.values
 
-        fun addPhone(number: String, label: String) {
-            val key = PhoneNumberUtils.extractDigits(number).ifEmpty { number }
-            if (seenDigits.add(key)) phones.add(ContactPhone(number, label))
+        fun addPhone(number: String, label: String, type: Int, primary: Boolean, normalized: String?) {
+            val key = normalized?.takeIf(String::isNotBlank) ?: PhoneNumberUtils.extractDigits(number).ifEmpty { number }
+            if (primary || key !in byNumber) byNumber[key] = ContactPhone(number, label, primary, type)
         }
 
         fun build(): Contact {
             val name = displayName.ifBlank { phones.firstOrNull()?.number ?: "Unnamed contact" }
-            return Contact(id, name, phones.toList(), photoUri, isStarred)
+            return Contact(id, name, phones.toList(), photoUri, isStarred, lookupKey)
         }
     }
 }

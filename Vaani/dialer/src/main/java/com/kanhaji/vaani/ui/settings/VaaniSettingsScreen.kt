@@ -74,6 +74,7 @@ fun VaaniSettingsScreen(
                 onEditAutoAnswerScope = { vaaniViewModel.showAutoAnswerScopeDialog(true) },
                 modifier = Modifier.padding(bottom = 20.dp)
             )
+            AliasSettings()
             RecordingSettingsGroup(
                 config = vaaniState.config,
                 onToggleAutoRecord = vaaniViewModel::toggleAutoRecordCalls,

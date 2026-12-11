@@ -5,19 +5,23 @@ import com.kanhaji.vaani.model.DialerResult
 import com.kanhaji.vaani.model.GeminiConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonObject
 
 data class GeminiSetupConfig(
     val modelId: String,
     val thinkingLevel: String,
     val voiceName: String,
     val systemInstruction: String,
-    val resumptionHandle: String? = null
+    val resumptionHandle: String? = null,
+    val outbound: Boolean = false,
+    val personalAssistant: Boolean = false
 )
 
 data class GeminiFunctionCall(
     val id: String,
     val name: String,
-    val reason: String? = null
+    val reason: String? = null,
+    val arguments: JsonObject? = null
 )
 
 sealed interface GeminiServerEvent {
@@ -74,6 +78,7 @@ interface GeminiLiveClient {
     val events: Flow<GeminiServerEvent>
     suspend fun connect(apiKey: String, setup: GeminiSetupConfig): DialerResult<Unit>
     suspend fun sendAudio16k(pcm16k: ByteArray)
+    suspend fun sendScheduledOpening(prompt: String) = sendClientGreeting(prompt)
     suspend fun sendClientGreeting(prompt: String)
     suspend fun sendToolResponse(id: String, name: String, result: String)
     suspend fun disconnect()

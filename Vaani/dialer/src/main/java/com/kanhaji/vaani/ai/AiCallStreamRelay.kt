@@ -40,6 +40,7 @@ internal class AiCallStreamRelay(
         monitorLocally: Boolean,
         sendGreeting: Boolean,
         autoAnswered: Boolean = false,
+        scheduled: Boolean = false,
         isCurrentSession: () -> Boolean,
         onStatus: (AiCallStatus) -> Unit,
         onTranscript: (TranscriptSpeaker, String) -> Unit,
@@ -67,7 +68,7 @@ internal class AiCallStreamRelay(
             coroutineScope {
                 val streamScope = this
                 launch {
-                    callController.callState.first { it == null || it.phase == ActiveCallPhase.DISCONNECTED }
+                    callController.callState.first { it == null || it.phase == ActiveCallPhase.DISCONNECTED || (scheduled && (it.callId != call.callId || it.phase != ActiveCallPhase.ACTIVE)) }
                     streamScope.cancel()
                 }
                 launch { audioBridge.errors.collect { msg -> onError(msg); streamScope.cancel(CancellationException(msg)) } }
@@ -89,7 +90,9 @@ internal class AiCallStreamRelay(
                         )
                     }
                 }
-                if (sendGreeting) launch { yield(); geminiClient.sendClientGreeting(TranscriptReducer.buildOpeningGreetingPrompt(call, autoAnswered)) }
+                if (sendGreeting) launch { yield()
+                    if (scheduled) geminiClient.sendScheduledOpening("The scheduled call has connected. Begin using the saved task.")
+                    else geminiClient.sendClientGreeting(TranscriptReducer.buildOpeningGreetingPrompt(call, autoAnswered)) }
             }
         } finally {
             withContext(NonCancellable) {

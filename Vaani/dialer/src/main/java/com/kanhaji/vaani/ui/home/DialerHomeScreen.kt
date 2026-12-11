@@ -5,8 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +21,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanhaji.core.navigation.navigator.LocalNavigator
-import com.kanhaji.vaani.design.SlidingActionButton
 import com.kanhaji.vaani.design.SuiteScrollScaffold
 import com.kanhaji.vaani.design.rememberScrollVisibilityConnection
 import com.kanhaji.vaani.data.VaaniConstants
@@ -33,6 +30,8 @@ import com.kanhaji.vaani.routes.SuiteRoute
 import com.kanhaji.vaani.routes.SuiteScreen
 import com.kanhaji.vaani.navigation.SettingsNavScreen
 import com.kanhaji.vaani.telecom.AndroidDialerRoleChecker
+import com.kanhaji.vaani.ui.assistant.AssistantNavScreen
+import com.kanhaji.vaani.ui.home.components.DialerActionsFab
 import com.kanhaji.vaani.ui.home.components.DialerTopBarActions
 import com.kanhaji.vaani.ui.home.components.SetupBanners
 import com.kanhaji.vaani.ui.incall.InCallActivity
@@ -89,11 +88,10 @@ fun DialerHomeScreen(
         canExpand = { !recentsList.canScrollBackward },
         actions = { DialerTopBarActions() },
         floatingActionButton = {
-            SlidingActionButton(
+            DialerActionsFab(
                 visible = !keypadOpen && fabScroll.visible,
-                icon = Icons.Filled.Dialpad,
-                label = "Open keypad",
-                onClick = {
+                onOpenAssistant = { navigator.navigate(AssistantNavScreen) },
+                onOpenKeypad = {
                     focusManager.clearFocus()
                     keypadOpen = true
                 }

@@ -25,7 +25,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.WebSocket
 
-/** OkHttp WebSocket implementation of the Gemini Live BidiGenerateContent client. */
 class OkHttpGeminiLiveClient(
     httpClient: OkHttpClient,
     private val dispatchers: AppDispatchers,
@@ -59,24 +58,26 @@ class OkHttpGeminiLiveClient(
         }
 
     override suspend fun sendAudio16k(pcm16k: ByteArray) {
-        val socket = activeSocket ?: return
-        if (pcm16k.isNotEmpty()) socket.send(GeminiProtocol.buildAudioInputJson(pcm16k))
+        if (pcm16k.isNotEmpty()) activeSocket?.send(GeminiProtocol.buildAudioInputJson(pcm16k))
     }
 
     override suspend fun sendClientGreeting(prompt: String) {
-        val socket = activeSocket ?: return
-        if (prompt.isNotBlank()) socket.send(GeminiProtocol.buildClientContentJson(prompt))
+        if (prompt.isNotBlank()) activeSocket?.send(GeminiProtocol.buildClientContentJson(prompt))
     }
 
+    override suspend fun sendScheduledOpening(prompt: String) { sendRealtimeText(prompt) }
+    internal fun sendRealtimeText(text: String): Boolean =
+        activeSocket?.send(GeminiProtocol.buildRealtimeTextJson(text)) == true
+
     override suspend fun sendToolResponse(id: String, name: String, result: String) {
-        val socket = activeSocket ?: return
-        if (name.isNotBlank()) socket.send(GeminiProtocol.buildToolResponseJson(id, name, result))
+        if (name.isNotBlank()) activeSocket?.send(GeminiProtocol.buildToolResponseJson(id, name, result))
     }
 
     override suspend fun disconnect() = withContext(dispatchers.io) {
         manualClose.set(true)
         reconnecting.set(false)
         closeSocketOnly()
+        if (lastSetup?.personalAssistant == true) lastApiKey = null
     }
 
     private suspend fun openAndAwaitSetup(
@@ -118,7 +119,7 @@ class OkHttpGeminiLiveClient(
     private fun handleGoAway() {
         val key = lastApiKey ?: return
         val setup = lastSetup ?: return
-        if (manualClose.get() || !reconnecting.compareAndSet(false, true)) return
+        if (setup.personalAssistant || manualClose.get() || !reconnecting.compareAndSet(false, true)) return
         scope.launch {
             try {
                 val previous = activeSocket

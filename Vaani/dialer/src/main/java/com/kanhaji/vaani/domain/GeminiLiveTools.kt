@@ -56,10 +56,12 @@ internal object GeminiLiveTools {
                 val obj = elem.jsonObject
                 val name = obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                     ?: return@mapNotNull null
+                val args = obj["args"] as? JsonObject
                 GeminiFunctionCall(
                     id = obj["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     name = name,
-                    reason = obj["args"]?.jsonObject?.get("reason")?.jsonPrimitive?.contentOrNull
+                    reason = (args?.get("reason") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
+                    arguments = args
                 )
             }
         if (!calls.isNullOrEmpty()) out.add(GeminiServerEvent.ToolCall(calls))

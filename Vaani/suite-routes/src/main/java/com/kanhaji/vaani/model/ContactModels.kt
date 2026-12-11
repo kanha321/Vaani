@@ -2,7 +2,9 @@ package com.kanhaji.vaani.model
 
 data class ContactPhone(
     val number: String,
-    val label: String = "Mobile"
+    val label: String = "Mobile",
+    val isPrimary: Boolean = false,
+    val type: Int = 0
 )
 
 data class ContactLabeledValue(
@@ -21,5 +23,6 @@ data class Contact(
     val displayName: String,
     val phones: List<ContactPhone>,
     val photoUri: String? = null,
-    val isStarred: Boolean = false
+    val isStarred: Boolean = false,
+    val lookupKey: String = id
 )

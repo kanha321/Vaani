@@ -15,12 +15,12 @@ import com.kanhaji.vaani.data.AndroidSimProvider
 import com.kanhaji.vaani.domain.ContactsRepository
 import com.kanhaji.vaani.domain.PhoneNumberUtils
 import com.kanhaji.vaani.model.AudioRoute
+import com.kanhaji.vaani.telecom.scheduling.ScheduledCallObserver
 import com.kanhaji.vaani.ui.incall.InCallActivity
 import kotlin.random.Random
 import org.koin.android.ext.android.inject
 
 class VaaniInCallService : InCallService(), InCallServiceBridge {
-
     private val callController: AndroidCallController by inject()
     private val contactsRepository: ContactsRepository by inject()
     private val simProvider: AndroidSimProvider by inject()
@@ -28,15 +28,18 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
     private val audioDiagnostics: AudioDiagnosticsController by inject()
     private val autoAnswerCoordinator: AutoAnswerCoordinator by inject()
     private val recorderCoordinator: CallRecorderCoordinator by inject()
+    private val scheduledCalls: ScheduledCallObserver by inject()
     private val audioMapper = InCallAudioMapper()
     private lateinit var coordinator: InCallSessionCoordinator
-
     private val callCallback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             coordinator.recordConnectTimeIfActive(call)
             coordinator.syncStateAndForeground()
         }
-        override fun onDetailsChanged(call: Call, details: Call.Details) = coordinator.syncStateAndForeground()
+        override fun onDetailsChanged(call: Call, details: Call.Details) {
+            coordinator.syncStateAndForeground()
+            scheduledCalls.onDetails(details)
+        }
         override fun onCallDestroyed(call: Call) {
             coordinator.clearCall(call)
             coordinator.syncStateAndForeground()
@@ -81,6 +84,7 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
         call.registerCallback(callCallback)
         coordinator.recordConnectTimeIfActive(call)
         coordinator.syncStateAndForeground()
+        scheduledCalls.onDetails(call.details)
         coordinator.launchUiIfNeeded(call, InCallActivity::class.java)
     }
 
@@ -122,7 +126,6 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
     }
 
     override fun answer() = coordinator.answerCall()
-
     override fun rejectOrDisconnect() = coordinator.rejectOrDisconnect()
 
     override fun applyMuted(muted: Boolean) {

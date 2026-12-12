@@ -3,6 +3,7 @@ package com.kanhaji.vaani.data
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.kanhaji.vaani.domain.CallRecordingNaming
 import com.kanhaji.vaani.model.SavedCallRecording
@@ -21,9 +22,13 @@ internal class RecordingFiles(private val context: Context) {
         return RecordingRow(record.copy(filePath = uri.toString()), storage = "private")
     }
 
-    fun createDocument(tree: Uri, recording: SavedCallRecording): Uri {
+    fun createDocument(
+        tree: Uri,
+        recording: SavedCallRecording,
+        displayName: String = CallRecordingNaming.buildBaseFileName(recording)
+    ): Uri {
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        return requireNotNull(DocumentsContract.createDocument(resolver, parent, "audio/mp4", CallRecordingNaming.buildBaseFileName(recording)))
+        return requireNotNull(DocumentsContract.createDocument(resolver, parent, "audio/mp4", displayName))
     }
 
     fun export(source: File, uri: Uri) {
@@ -35,6 +40,67 @@ internal class RecordingFiles(private val context: Context) {
         require(copied == size)
         resolver.openFileDescriptor(uri, "r")?.use { require(it.statSize == -1L || it.statSize == size) }
     }
+
+    fun sourceIdentity(row: RecordingRow): String = when (row.storage) {
+        "private" -> "file:${localFile(row).absolutePath}"
+        "legacy" -> "file:${File(row.recording.filePath).absolutePath}"
+        "document" -> "document:${row.recording.filePath}"
+        else -> error("Unsupported recording storage: ${row.storage}")
+    }
+
+    fun sourceFile(row: RecordingRow): File? = when (row.storage) {
+        "private" -> localFile(row)
+        "legacy" -> File(row.recording.filePath)
+        else -> null
+    }
+
+    fun sourceDisplayName(row: RecordingRow): String {
+        sourceFile(row)?.let { return it.name }
+        val source = Uri.parse(row.recording.filePath)
+        val name = resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+        return name?.takeIf(String::isNotBlank)
+            ?: "${CallRecordingNaming.buildBaseFileName(row.recording)}_${row.recording.id.take(8)}.m4a"
+    }
+
+    fun copyToDocument(row: RecordingRow, destination: Uri): Long {
+        val source = when (row.storage) {
+            "private" -> localFile(row).inputStream()
+            "legacy" -> File(row.recording.filePath).inputStream()
+            "document" -> requireNotNull(resolver.openInputStream(Uri.parse(row.recording.filePath)))
+            else -> error("Unsupported recording storage: ${row.storage}")
+        }
+        val expectedSize = sourceFile(row)?.length() ?: -1L
+        val copied = source.use { input ->
+            requireNotNull(resolver.openOutputStream(destination, "wt")).use(input::copyTo)
+        }
+        require(copied > 0L) { "Recording source is empty" }
+        require(expectedSize < 0L || expectedSize == copied) { "Recording copy size did not match its source" }
+        val destinationSize = resolver.query(
+            destination,
+            arrayOf(DocumentsContract.Document.COLUMN_SIZE),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else -1L
+        } ?: -1L
+        require(destinationSize < 0L || destinationSize == copied) { "Recording copy size did not match its destination" }
+        return copied
+    }
+
+    fun isInFolder(documentAddress: String, folderAddress: String): Boolean = runCatching {
+        val document = Uri.parse(documentAddress)
+        val tree = Uri.parse(folderAddress)
+        if (document.authority != tree.authority) return@runCatching false
+        val treeId = DocumentsContract.getTreeDocumentId(tree)
+        val documentId = DocumentsContract.getDocumentId(document)
+        if (documentId == treeId || documentId.startsWith("$treeId/")) return@runCatching true
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
+        val child = DocumentsContract.buildDocumentUriUsingTree(tree, documentId)
+        DocumentsContract.isChildDocument(resolver, parent, child)
+    }.getOrDefault(false)
 
     fun status(row: RecordingRow): String? {
         if (row.storage == "private") return if (localFile(row).isFile) null else "File missing"
@@ -60,6 +126,12 @@ internal class RecordingFiles(private val context: Context) {
     }.getOrDefault(false)
 
     fun deleteDocument(address: String): Boolean = try {
-        DocumentsContract.deleteDocument(resolver, Uri.parse(address))
+        val uri = Uri.parse(address)
+        DocumentsContract.deleteDocument(resolver, uri) || !documentExists(uri)
     } catch (_: FileNotFoundException) { true } catch (_: Exception) { false }
+
+    private fun documentExists(uri: Uri): Boolean =
+        resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use {
+            it.moveToFirst()
+        } ?: true
 }

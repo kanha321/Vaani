@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 interface CallAudioFileWriter {
     fun start(outputFile: File)
-    fun writePcm16k(pcm16k: ByteArray)
+    fun writePcm16k(pcm16k: ByteArray): Long
     fun finish(keepFile: Boolean): Boolean
 }
 

@@ -19,6 +19,7 @@ import com.kanhaji.vaani.telecom.scheduling.AndroidScheduledTelecom
 import com.kanhaji.vaani.telecom.scheduling.ScheduleReminder
 import com.kanhaji.vaani.telecom.scheduling.ScheduledCallObserver
 import com.kanhaji.vaani.ui.scheduling.ScheduledCallsViewModel
+import com.kanhaji.vaani.ui.scheduling.ScheduleRecipientSearchViewModel
 import com.kanhaji.core.common.coroutines.AppDispatchers
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
@@ -44,5 +45,6 @@ internal val schedulingModule = module {
         ScheduledCallDryRun(get(), get()) { OkHttpGeminiLiveClient(http, dispatchers) }
     }
     viewModel { com.kanhaji.vaani.ui.recents.CallHistoryViewModel(get(), get(), get(), get(), androidContext()) }
-    viewModel { ScheduledCallsViewModel(get(), get()) }
+    viewModel { ScheduledCallsViewModel(get(), get(), get()) }
+    viewModel { ScheduleRecipientSearchViewModel(get()) }
 }

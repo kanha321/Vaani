@@ -5,6 +5,7 @@ import com.kanhaji.vaani.domain.BridgeMode
 import com.kanhaji.vaani.domain.CallAudioBridge
 import com.kanhaji.vaani.domain.CallAudioFileWriter
 import com.kanhaji.vaani.domain.CallRecordingRepository
+import com.kanhaji.vaani.domain.CallRecordingDurationPolicy
 import com.kanhaji.vaani.domain.GeminiLogger
 import com.kanhaji.vaani.model.ActiveCallState
 import com.kanhaji.vaani.model.DialerResult
@@ -56,12 +57,25 @@ internal class ActiveCallRecordingSession private constructor(
     val startedAtMs: Long
 ) {
     @Volatile var includesGemini: Boolean = false
+    private var recordedSamples = 0L
 
-    fun writePcm16k(pcm16k: ByteArray) = writer.writePcm16k(pcm16k)
+    @Synchronized
+    fun writePcm16k(pcm16k: ByteArray) {
+        recordedSamples += writer.writePcm16k(pcm16k)
+    }
 
     suspend fun finishAndSave(repository: CallRecordingRepository, endMs: Long, logger: GeminiLogger) {
-        val saved = withContext(NonCancellable) {
-            runCatching { writer.finish(keepFile = true) }.getOrDefault(false)
+        val (sampleCount, saved) = withContext(NonCancellable) {
+            synchronized(this@ActiveCallRecordingSession) {
+                val samples = recordedSamples
+                val longEnough = CallRecordingDurationPolicy.shouldKeep(samples)
+                val writerSaved = runCatching { writer.finish(keepFile = longEnough) }.getOrDefault(false)
+                samples to (longEnough && writerSaved)
+            }
+        }
+        if (sampleCount < CallRecordingDurationPolicy.MINIMUM_SAMPLE_COUNT) {
+            logger.d(VaaniConstants.TAG_TELECOM, "Discarded short call recording samples=$sampleCount")
+            return
         }
         if (!saved) return
         val clampedEnd = maxOf(startedAtMs, endMs)
@@ -73,7 +87,7 @@ internal class ActiveCallRecordingSession private constructor(
                 contactName = call.contactName,
                 startedAtMs = startedAtMs,
                 endedAtMs = clampedEnd,
-                durationSeconds = (clampedEnd - startedAtMs) / 1_000L,
+                durationSeconds = CallRecordingDurationPolicy.durationSeconds(sampleCount),
                 filePath = file.absolutePath,
                 sizeBytes = file.length(),
                 includesGemini = includesGemini

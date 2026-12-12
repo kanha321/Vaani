@@ -1,62 +1,115 @@
-# Features & Project Scope
+# Vaani Feature Guide
 
-Functional record of the three Vaani apps and the native cellular audio companion.
+This document describes capabilities implemented in the Vaani suite. It covers the three Android apps and, separately, optional device-side audio tools that are not bundled in the APKs.
 
----
+## Suite-wide experience
 
-Browse vDialer, vContacts, and vMessages with the same 240 dp expanded heading as Singularity. The heading follows the drag, and list filters scroll with their content. Message threads use shorter headers to leave room for their controls. Back, dialing, and saving actions stay available.
+- **Three companion apps:** vDialer owns calls and call artifacts, vContacts owns contact management, and vMessages owns SMS/MMS. Each APK has its own package, permissions, and storage; vDialer and vMessages can be selected as the default phone and SMS apps respectively.
+- **Shared navigation and appearance:** Apps use the shared core-framework shell, Material 3 appearance settings, and collapsing top bars. Scrolling can collapse the heading and show or hide contextual actions. Back navigation and system bars are handled consistently.
+- **Scroll-aware actions:** Primary floating actions in Recents and the message inbox hide after 32 dp of scrolling toward older content, reappear after scrolling 32 dp in the opposite direction, and return immediately at the top.
+- **Loading and feedback:** Lists expose loading, empty, and error states where data is fetched. Long-running contact, AI, message, and recording actions show progress or feedback; destructive list actions can provide Undo where supported.
+- **Companion app navigation:** Vaani apps can open the owning app for contacts, call history, dialing, or messaging. If the companion is unavailable or cannot handle an action, supported routes fall back to Android's contact, dialer, or messaging handlers.
 
-Loading indicators identify call history, recordings, transcripts, contact and phone-picker data, and messages while they load. Contact changes, Gemini connection, and SMS/MMS operations show progress while work is in flight.
+## vDialer
 
-## 1. vDialer (`com.kanhaji.vaani.dialer`)
-A simple, reliable Android Dialer built on `core-framework` (Navigation 3, `AppTheme`, `AnimatedBackground`, `ShellScaffold`, `ScreenScaffold`, and `feature:settings`) with no bloat:
+### Setup, dialing, and SIM selection
 
-1. **Default Dialer Role & Telecom Integration (`telecom/`):**
-   - Prompts to set Vaani as default dialer (`RoleManager.ROLE_DIALER`) and requests runtime phone/contacts/call-log permissions via `SetupBanners`.
-   - Places calls via `TelecomManager`, handles `tel:` `ACTION_DIAL`/`ACTION_VIEW` intents in `MainActivity`, and supports dual-SIM account selection (both pre-dial on Keypad and Telecom `STATE_SELECT_PHONE_ACCOUNT` modal).
-2. **Keypad (`ui/keypad/`):**
-   - Standard numeric DTMF dial pad (`0–9`, `*`, `#`, long-press `+`), backspace/long-press clear, clipboard paste, DTMF `ToneGenerator` audio + haptic feedback, dual-SIM switcher, and T9 contact suggestions.
-   - Open the inline keypad from the floating button on Recents. The header, search field, filters, and keypad animate as the layout changes. Scroll through all calls in the selected filter above the keypad. Entering digits shows matching calls with their call details, recordings, and transcripts where available, plus matching numbers from contacts without a corresponding call. Incoming dial links open the keypad with the supplied number filled in.
-3. **Recents (`ui/recents/`):**
-   - Grouped Recents from `CallLog.Calls` with a per-number count and the latest matching outcome, resolved contact names, timestamps, durations, SIM slot indicators, filter chips (`All`, `Missed`, `Incoming`, `Outgoing`), search, latest-attempt swipe deletion with Undo, and one-tap redial.
-   - Long-press copies a number. Expanding a group reveals its call details and attachments, followed by equal-width Message, Contact, and History buttons. Contact history includes individual attempts across numbers and SIMs. Waveform and document icons mark available recordings and transcripts. Expand an attempt to play its recordings or read the transcript inline. Live Telecom evidence enriches future outcomes; older zero-duration outgoing calls can show “Outcome unavailable.”
-   - Room stores recording metadata and audio URIs. The library imports the previous JSON index, recovers surviving private audio files, pages older recordings, and retains recordings until explicitly deleted. Removing a call-log row keeps its audio.
+- Guides the user through setting vDialer as the default phone app and granting phone, contacts, and call-log permissions.
+- Accepts Android dial actions and `tel:` links, opening the keypad with the requested number.
+- Provides a numeric dial pad for `0–9`, `*`, `#`, and long-press `+`. It supports deleting digits, clearing the entered number, clipboard paste, and DTMF tones with haptic feedback.
+- Uses the available SIM accounts for outgoing calls. The user can choose a SIM before dialing; Telecom can also request a phone-account choice during call setup.
+- Suggests contacts using T9 matching and supports looking up contacts by phone number.
 
-   - Recents opens by default. The keypad button slides down after 32 dp of scrolling toward older calls and returns after 32 dp in the opposite direction or at the top. Recordings, transcripts, and settings stay available in the top bar.
-4. **Scheduled call reminders:** Save a number, SIM, time window, and task. Saving authorizes one automatic call in the time window. When Telecom verifies the outgoing attempt, Gemini receives the saved goal, allowed facts and end condition. Older reminder entries can be edited and saved to enable automatic dialing. Preview the task prompt and rehearse it with Gemini using the microphone.
-5. **Companion actions:** The Contacts button next to Recents search opens the contacts list. Expand a recent call card to view or add its contact, open a message thread, or browse call history. T9 and caller identification use Android contacts.
-6. **In-Call & Incoming Call Experience (`VaaniInCallService` + `InCallActivity`):**
-   - Displays caller name/number, call state (`Choose SIM`, `Dialing`, `Incoming call`, `Active`, `On hold`, `Disconnecting`, `Call ended`), SIM badge, and live elapsed timer.
-   - Controls: Answer, Decline/End Call, Mute Mic, Audio Route (`Earpiece` / `Speaker` / `Bluetooth` / `Wired Headset` via `CallEndpoint` on API 34+ and `CallAudioState` on API 31–33), Hold/Resume, and In-Call DTMF keypad.
-   - Pinned `CATEGORY_CALL` `CallStyle` foreground notification with chronometer and token-protected notification actions.
-7. **Appearance & Gemini AI Settings (`feature:settings` + `ui/settings/`):**
-   - Integrated `SettingsScreen` appearance/theme options from `core-framework` (MaterialKolor theme mode, seed color, palette style, AMOLED mode, animated backgrounds, parallax, and UI scaling).
-   - **Vaani Live AI** section (`VaaniSettingsScreen`) storing an encrypted **Gemini API Key** via `KSafeProvider.secure`, Live model (`gemini-4-live` default, `gemini-4-live-translate`, `gemini-3.8-live`, `gemini-3.8-live-extended-thinking`), Thinking level (`MINIMAL` default for `gemini-4-*`), Voice (`Puck` default), custom call instructions edited on a dedicated screen in Settings, optional local monitor `AudioTrack`, and auto-mute microphone toggle.
-8. **Gemini Live Call Assistant (`ai/` + `ui/incall/`):**
-   - Call context sent to Gemini includes the last four digits of phone numbers longer than four digits. Vaani omits shorter numbers and display names containing digits from Gemini prompts.
-   - Vaani keeps the reason she joined throughout a call: unanswered ringing, a delegated answer, an active-call handoff, an immediate task, or a scheduled task. For handoffs and outgoing tasks she listens first and can open after a pause or three seconds of silence.
-   - **Answer with Vaani** action on incoming (`RINGING`) calls that pre-connects Gemini Live WebSocket in parallel with Telecom answer, opens the root audio bridge on `ACTIVE`, optionally mutes the handset mic, and triggers a spoken caller-aware opening greeting.
-   - **Let Vaani Talk / Take Over** toggle and real-time caller/Gemini transcript panel (`AiTranscriptPanel`) during `ACTIVE` calls, with barge-in ring-buffer flushing on `serverContent.interrupted` and clean session teardown on call end or user takeover.
+### Recents and call history
 
-9. **Personal Vaani Assistant:** Open the smaller button above the keypad on Recents. Ask “What can you do?” to hear which calling actions Live supports. Live opens in voice mode with English (US) on-device listening, spoken replies, optional captions, microphone mute and end-session controls. The mic resumes after reply audio finishes. If a contact lookup or review returns silently, Live requests the spoken reply once. The keyboard opens the same conversation in text mode. Vaani resolves contacts locally and lets you choose among matching numbers. Live accepts a spoken number and task in one sentence, displays the full destination locally, and shares an opaque reference and at most the last four digits. Asking to speak personally places a regular call. Live interprets full replies during clarification and review. A reply can change several fields while preserving the remaining draft. Compound names match across spacing differences even when the saved contact has additional words, such as “Desh Deepak” and “DeshDeepak Office”. Local fuzzy matching handles misspelled or reordered name words, adjacent letter swaps, and phonetic variants. Contact aliases and primary numbers help resolve names. Contact aliases in vDialer Settings supports nicknames and removal of learned corrections. Quiet-hours calls require explicit approval. After readback, the confirmation window allows eight seconds of silence. When the microphone becomes ready during this window, the user gets the full eight seconds to start answering. Live distinguishes microphone startup, listening, and speech processing, and retries one missed recognition during review. With Google’s on-device recognizer, Live requests muted provider beeps and plays its microphone cues at readiness and the end of listening. An immediate call with a task hands that task to Vaani when the recipient answers. You can also ask Live to call a contact after a delay with a specific task. Review and save the proposed call once. Relative times use the device clock, with a five-minute calling window by default.
+- Shows recent calls grouped by local date, with contact names when available. Consecutive calls to the same number on a date are grouped with their consecutive count.
+- Offers All, Missed, Incoming, and Outgoing filters, plus search and one-tap redial. Long-pressing a number copies it.
+- Keeps recent-call cards compact until expanded. Expanded cards expose call attempts and available recordings or transcripts, along with actions to message the number, view or add a contact, and open call history.
+- Provides an information dialog with available call direction, outcome, number, SIM, time, duration, and linked recording or transcript information.
+- Supports deleting the latest call-log attempt with Undo. Removing a call-log entry does not delete its associated recording.
+- Shows a contact's call history across their phone numbers and SIMs, organized by date, with older attempts available as the user requests more.
+- Lets the user open Recents by default and bring up an inline keypad. The call list remains available above the keypad; entering digits searches matching call numbers and contact suggestions. The keypad, search area, and header animate as the layout changes.
 
-## 2. vContacts (`com.kanhaji.vaani.contacts`)
+### Calls and in-call controls
 
-Search and browse contacts, manage favorites, and view or edit contacts in Android’s Contacts Provider. The Add contact floating button opens the contact editor. Open the dialer or a message thread for a selected number. Long-press a contact card to open contact details or start a message. Open vDialer recents filtered to the contact’s phone numbers for call history and recordings.
+- Places and manages cellular calls through Android Telecom, including incoming and outgoing calls, SIM selection, and call-state updates.
+- The in-call screen shows the caller, SIM, current call state, and elapsed time. It provides answer, decline/end, mute, hold/resume, audio-route selection, and an in-call DTMF keypad.
+- Audio routes include earpiece, speaker, Bluetooth, and wired headset when Android reports them as available.
+- Uses a persistent Android call notification with call controls and a call timer.
+- Includes an expandable Audio Bridge Lab for uplink-tone, downlink-capture, and echo-loop checks. It reports audio counters and errors and can monitor captured audio locally during supported tests.
 
-## 3. vMessages (`com.kanhaji.vaani.messages`)
+### Call recording and transcript history
 
-The New message button slides down after 32 dp of inbox scrolling toward older conversations. It slides back in after 32 dp toward newer conversations or as soon as the list reaches the top.
+- Allows a recording to be started or stopped during an active call, and can automatically record calls when enabled in Settings.
+- Saves call audio as `.m4a`, including both human and Vaani audio when available. The user can choose a recording folder or return to app-private storage.
+- Migrates existing recordings when the recording folder changes. The migration verifies copied files before updating the catalog or removing original files.
+- Keeps recording metadata in Room, imports the previous recording index, and can recover surviving private audio files. Recordings remain available independently of call-log deletion.
+- Provides a recordings library with playback, older-item loading, per-recording deletion with Undo, and a confirmed option to delete all saved audio.
+- Saves AI call transcripts to a transcript history after calls end. Entries show the contact or number, time, duration, and turn count; users can expand them to read the speaker turns, delete entries with Undo, or clear all transcripts.
 
-Browse provider-backed conversations with contact names, timestamps, a search field for conversations and their latest previews, and an unread filter. The inbox, composer, and chat bubbles use filled Material 3 colors from the Vaani theme. Start a thread by phone number or contact. Threads group messages by day, support long-press text copying, and expose the image picker in the composer. vMessages requests the default SMS role and implements outgoing SMS, multipart SMS, SIM selection, SMS delivery, MMS download and image attachment sending, unread indicators, and notification links. The app can open the system messaging handler while its role is inactive.
+### Scheduled calls
 
-## 4. Native tools (`uplink-cli/`)
-### Cellular Call Uplink Audio Injector (`/data/adb/ksu/bin/uplink_play`)
-- Injects raw signed 16-bit LE PCM, uncompressed 16-bit mono/stereo WAV files, or generated sine tones (`--tone`) directly into an active cellular/IMS call's **`Voice_Call_Tx`** uplink via Qualcomm PAL `PAL_STREAM_VOICE_CALL_MUSIC` (`Incall_Music`, `PCM114`).
-- Supports volume gain (`-v 0.0..1.0`), looping (`-l`), stdin raw PCM streaming (`--raw -`), configurable DSP write chunks (`--chunk-ms`), and clean `SIGINT`/`SIGTERM` stop/close teardown.
-- Companion wrapper (`/data/adb/ksu/bin/uplink_play.sh`) decodes compressed formats (`.mp3`, `.m4a`, `.ogg`, `.opus`, `.flac`) on the fly via Termux `ffmpeg` to 48 kHz mono S16_LE PCM.
-- Scoped strictly to cellular/IMS voice calls; requires KernelSU root (`su`) and does not inject into `MODE_IN_COMMUNICATION` VoIP apps.
+- Creates and edits scheduled calls through a four-step flow: choose a contact, set the call window, define the goal, and review the schedule. The flow has its own back stack; backing out of its first step returns to the schedule list.
+- Searches contacts by name and offers fuzzy contact suggestions rather than requiring the user to type a number. The user chooses among a contact's phone numbers when needed.
+- Uses localized date/time selection and sensible defaults, including a start time, a 10-minute window, a goal, an end condition, and one attempt. Optional details can be skipped. A SIM is selected automatically when only one is available; a choice is shown when multiple SIMs are available.
+- Shows the resolved contact name, schedule status, time window, goal preview, and attempt history. The user can edit or cancel a schedule, inspect its generated task prompt, or start a due call manually.
+- Can authorize an automatic call in the saved time window. It uses Android's exact-alarm and notification capabilities for scheduling and reminders. When Telecom verifies an outgoing attempt, Vaani Live receives the saved goal, allowed facts, and end condition.
+- Lets the user set allowed facts, end conditions, voicemail instructions, and an attempt limit from one to three. Exact-alarm access and a configured Gemini key are required to save a schedule.
+- Provides a microphone-based rehearsal of the task prompt before a schedule is saved.
 
-### Full-Duplex Call Audio Bridge (`/data/adb/ksu/bin/vaani_audio_bridge`)
-- Connects over an abstract `AF_UNIX` socket verified by UID `0` peer credentials (`RootCallAudioBridge`).
-- Captures caller downlink PCM via `PAL_STREAM_VOICE_CALL_RECORD` (`DL_ONLY`) opened at `48 kHz` mono S16_LE (since `16 kHz` returns unpaced zeros on `taro` PAL) and decimates 3:1 to `16 kHz` mono for Gemini Live; plays upsampled `48 kHz` mono S16_LE PCM into `PAL_STREAM_VOICE_CALL_MUSIC` from an 8-second silence-filled ring buffer with instant `CMD_FLUSH` barge-in support.
+### Vaani Live for calls
+
+- Connects to Gemini Live during calls to listen and speak through the cellular call audio bridge. The user can let Vaani talk, take over, mute the handset microphone during AI speech, and optionally monitor Vaani locally through the speaker or earpiece.
+- Requires a configured Gemini API key and an internet connection.
+- Supports answering an incoming call with Vaani. The Gemini session can connect in parallel with answering; once the call is active, Vaani can speak a caller-aware opening greeting.
+- Can automatically answer unanswered calls when enabled. Settings control the ring delay and which callers are eligible; an active countdown can be cancelled or answered immediately.
+- Shows a live caller/Vaani transcript, surfaces connection and audio errors, and stops the AI session cleanly when the call ends or the user takes over.
+- Can hand off to a saved scheduled-call goal or an immediate task. For outgoing tasks and handoffs, Vaani listens first and can wait for a pause or silence before speaking.
+- Limits phone-number context sent for call assistance: numbers longer than four digits are reduced to their last four digits; shorter numbers and display names containing digits are omitted.
+
+### Personal Vaani Assistant
+
+- Opens from the Recents screen as a voice conversation or a text conversation. Voice mode uses an installed on-device speech recognizer and language model when available, speaks replies, and provides microphone, mute, captions, and end-session controls. Typed input remains available without speech recognition.
+- Resolves contacts locally and lets the user choose among matching contacts or numbers. It can accept a spoken number and task together, while keeping the full destination on-device.
+- Provides a private-number entry path when a destination should not be selected from contacts; Vaani receives only the last four digits for that destination.
+- Builds a proposed call for the user to review. The user can revise recipient, timing, goal, or other proposal fields through conversation, then confirm a regular call or a scheduled call.
+- Supports clarification and review before acting, including quiet-hours confirmation. Relative schedule times use the device clock; assistant-created schedules default to a five-minute calling window.
+- Shares an opaque contact reference and at most the last four digits of a phone number with Live for assistant tasks. Asking Vaani to speak personally starts a regular call.
+- Provides local contact aliases and learned name corrections, with Settings to add, inspect, and remove aliases. Contact matching supports variations in spacing, word order, misspellings, adjacent-letter swaps, and phonetic forms.
+- Guides the user through microphone startup and listening states, can recover a missed recognition during review, and provides listening cues when supported by the installed speech recognizer.
+
+### vDialer Settings
+
+- Includes the shared appearance options: theme mode, dynamic or custom seed color, palette style, pure-black mode, animated background, parallax, UI scaling, and top-bar style.
+- Stores the Gemini API key securely and lets the user select a Live model, thinking level where supported, voice, and custom assistant instructions.
+- Controls local audio monitoring, physical-microphone auto-mute, and automatic call answering, including its delay and caller scope.
+- Controls automatic call recording and the recording folder.
+- Lets the user manage contact aliases and learned corrections.
+
+## vContacts
+
+- Requests contact access and browses the Android Contacts Provider. The list supports name search, loading and empty states, and favorite contacts. Long-pressing a contact offers shortcuts to open its details or start a message.
+- Opens contact details with available phone numbers, email addresses, organization, job title, and notes.
+- From a contact, the user can call a number, start a message, copy a number, toggle favorite status, and open vDialer history for the contact's phone numbers. If multiple numbers are available, the app offers a number picker.
+- Creates, edits, and deletes contacts. Editing supports given and family names, multiple phone numbers and email addresses, number types, favorite status, organization, job title, and notes.
+- Handles Android contact view/edit/insert intents and provides a phone-number picker for other apps that request one.
+- Uses Android's contact provider and requests write access for creating, editing, favoriting, and deleting contacts.
+
+## vMessages
+
+- Guides the user through making vMessages the default SMS app and granting SMS/MMS, contacts, phone-state, and notification access. If vMessages is not the active SMS app, it can open the system messaging app instead.
+- Shows provider-backed conversations with contact names when resolvable, latest-message previews and timestamps, conversation search, and an unread-only filter. The New Message action opens a recipient composer.
+- Starts a conversation by entering a phone number or choosing one from vContacts. It also handles multi-recipient threads, Android SMS/MMS intents, and drafts passed by other apps.
+- Displays conversation messages grouped by date, distinguishes incoming and outgoing messages, and shows sending or failure status. Failed outgoing messages can be retried or dismissed; long-pressing message text offers copy.
+- Sends SMS, including multipart messages, and supports selecting between SIMs when multiple are available.
+- Sends image attachments as MMS, downloads incoming MMS, and opens received attachments in an installed app. Sending and downloading states are shown in the conversation.
+- Receives SMS/MMS while configured as the default SMS app and stores incoming messages through Android's messaging provider. Incoming SMS notifications open the relevant conversation.
+- Provides contact and dialer shortcuts from a single-recipient thread.
+- Provides Android messaging fallbacks and shared appearance settings.
+
+## Optional cellular-audio tools
+
+These device-side tools are separate from the Android apps and require a compatible Qualcomm device and root access.
+
+- **`uplink_play`:** Plays PCM/WAV audio or a generated tone into an active cellular/IMS call. Its wrapper can decode supported compressed audio formats through Termux `ffmpeg`. It supports gain, looping, and clean interruption; it does not target VoIP calls.
+- **`vaani_audio_bridge`:** Provides the root-only cellular-call audio bridge used by Vaani Live to capture caller audio and play Vaani audio into supported calls. The app uses this boundary rather than directly accessing native cellular audio hardware.

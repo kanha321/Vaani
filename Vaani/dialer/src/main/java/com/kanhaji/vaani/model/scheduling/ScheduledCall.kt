@@ -1,7 +1,10 @@
 package com.kanhaji.vaani.model.scheduling
 
+import kotlinx.serialization.Serializable
+
 enum class ScheduleStatus { AUTO_PENDING, AUTO_DIALED, PENDING, DUE, CANCELLED, EXPIRED, MANUALLY_DIALED, TELECOM_VERIFIED, REVIEW_REQUIRED }
 
+@Serializable
 data class ScheduleDraft(
     val number: String,
     val subscriptionId: Int,

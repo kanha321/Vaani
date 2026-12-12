@@ -1,7 +1,11 @@
 package com.kanhaji.vaani.ui.recents
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.kanhaji.core.shell.controller.LocalShellController
 import com.kanhaji.vaani.routes.ContactLookup
@@ -17,17 +21,24 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.kanhaji.vaani.ui.components.VaaniOutlinedButton
 import com.kanhaji.vaani.model.CallLogEntry
+import com.kanhaji.vaani.model.SavedCallRecording
+import com.kanhaji.vaani.model.SavedCallTranscript
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun RecentNumberActions(entry: CallLogEntry) {
+internal fun RecentNumberActions(
+    entry: CallLogEntry,
+    recording: SavedCallRecording?,
+    transcript: SavedCallTranscript?
+) {
     val number = entry.number
     val context = LocalContext.current
     val shell = LocalShellController.current
     val scope = rememberCoroutineScope()
     val navigator = com.kanhaji.core.navigation.navigator.LocalNavigator.current
+    var showInfo by remember(entry.id, entry.timestampMs) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ActionIcon(Icons.Outlined.Message, "Message") {
             if (!SuiteIntents.open(context, SuiteRoute(SuiteScreen.THREAD, number))) shell.showSnackbar("No messaging app found")
@@ -43,6 +54,10 @@ internal fun RecentNumberActions(entry: CallLogEntry) {
         ActionIcon(Icons.Outlined.History, "Call history") {
             navigator.navigate(CallHistoryScreen(entry.numberKey, entry.contactKey, entry.displayName ?: number))
         }
+        ActionIcon(Icons.Outlined.Info, "Call details") { showInfo = true }
+    }
+    if (showInfo) {
+        RecentCallInfoDialog(entry, recording, transcript) { showInfo = false }
     }
 }
 

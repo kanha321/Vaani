@@ -256,17 +256,20 @@ class FakeCallAudioFileWriter(
     var startedFile: File? = null
     val writtenChunks = mutableListOf<ByteArray>()
     var finishCount = 0
+    var finishKeepFile: Boolean? = null
 
     override fun start(outputFile: File) {
         startedFile = outputFile
     }
 
-    override fun writePcm16k(pcm16k: ByteArray) {
+    override fun writePcm16k(pcm16k: ByteArray): Long {
         writtenChunks.add(pcm16k.copyOf())
+        return pcm16k.size / 2L
     }
 
     override fun finish(keepFile: Boolean): Boolean {
         finishCount++
+        finishKeepFile = keepFile
         return keepFile && finishReturnsSaved && writtenChunks.isNotEmpty()
     }
 }

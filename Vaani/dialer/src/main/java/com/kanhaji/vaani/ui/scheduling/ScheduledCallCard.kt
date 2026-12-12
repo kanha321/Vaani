@@ -1,5 +1,6 @@
 package com.kanhaji.vaani.ui.scheduling
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,12 +14,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanhaji.vaani.model.scheduling.ScheduleStatus
 import com.kanhaji.vaani.model.scheduling.ScheduledCall
+import com.kanhaji.vaani.ui.components.ExpandableContent
 import com.kanhaji.vaani.ui.components.VaaniOutlinedCard
+import com.kanhaji.vaani.ui.components.VaaniStatusPill
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -28,9 +32,25 @@ internal fun formatScheduleTime(epoch: Long, zone: String): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(Instant.ofEpochMilli(epoch).atZone(ZoneId.of(zone)))
 
+internal fun formatScheduleWindow(call: ScheduledCall): String {
+    val zone = ZoneId.of(call.draft.zoneId)
+    val start = Instant.ofEpochMilli(call.draft.startsAt).atZone(zone)
+    val end = Instant.ofEpochMilli(call.draft.endsAt).atZone(zone)
+    val dateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val timeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    val startDate = dateFormatter.format(start)
+    val endDate = dateFormatter.format(end)
+    return if (startDate == endDate) {
+        "$startDate · ${timeFormatter.format(start)}–${timeFormatter.format(end)}"
+    } else {
+        "${formatScheduleTime(call.draft.startsAt, zone.id)} – ${formatScheduleTime(call.draft.endsAt, zone.id)}"
+    }
+}
+
 @Composable
 internal fun ScheduledCallCard(
     call: ScheduledCall,
+    recipientName: String?,
     viewModel: ScheduledCallsViewModel,
     expanded: Boolean,
     working: Boolean,
@@ -39,48 +59,61 @@ internal fun ScheduledCallCard(
 ) {
     var confirm by remember { mutableStateOf(false) }
     val draft = call.draft
-    VaaniOutlinedCard(modifier = Modifier.fillMaxWidth(), onClick = onExpand) {
-        Column(Modifier.padding(14.dp)) {
-            Text(draft.number, style = MaterialTheme.typography.titleMedium)
-            Text(call.status.label(), style = MaterialTheme.typography.labelLarge)
-            Text(formatScheduleTime(draft.startsAt, draft.zoneId))
-            Text(draft.goal, maxLines = if (expanded) Int.MAX_VALUE else 2)
-            if (expanded) {
-                val history = remember(call.id) { viewModel.events(call.id) }
-                val events by history.collectAsStateWithLifecycle(emptyList())
-                Text("Ends ${formatScheduleTime(draft.endsAt, draft.zoneId)}")
-                events.forEach { event ->
-                    Text("${event.status.label()} · ${formatScheduleTime(event.timestamp, draft.zoneId)}")
+    val recipient = recipientName?.takeIf(String::isNotBlank) ?: draft.number
+
+    VaaniOutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onExpand,
+        highlighted = expanded
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(recipient, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
+                VaaniStatusPill(call.status.label(), tint = call.status.tint())
             }
-            if (call.status == ScheduleStatus.AUTO_PENDING || call.status == ScheduleStatus.PENDING || call.status == ScheduleStatus.DUE) {
-                Row {
-                    if (call.status == ScheduleStatus.DUE) {
-                        TextButton(enabled = !working, onClick = { confirm = true }) { Text("Call now") }
+            Text(
+                formatScheduleWindow(call),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+            ExpandableContent(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            "GOAL",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(draft.goal)
                     }
-                    TextButton(enabled = !working, onClick = onEdit) { Text("Edit") }
-                    TextButton(enabled = !working, onClick = { viewModel.cancel(call) }) { Text("Cancel") }
+                    ScheduleCallExpandedContent(
+                        call = call,
+                        viewModel = viewModel,
+                        working = working,
+                        onCallNow = { confirm = true },
+                        onEdit = onEdit,
+                        onCancel = { viewModel.cancel(call) }
+                    )
                 }
             }
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Place this call?") },
-        text = { Text("Call ${draft.number} now using the scheduled SIM.") },
-        confirmButton = { TextButton(onClick = { confirm = false; viewModel.dial(call) }) { Text("Call") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Back") } }
-    )
-}
 
-private fun ScheduleStatus.label(): String = when (this) {
-    ScheduleStatus.AUTO_PENDING -> "Scheduled to dial automatically"
-    ScheduleStatus.AUTO_DIALED -> "Automatic dial requested"
-    ScheduleStatus.PENDING -> "Reminder"
-    ScheduleStatus.DUE -> "Ready to call"
-    ScheduleStatus.CANCELLED -> "Cancelled"
-    ScheduleStatus.EXPIRED -> "Expired"
-    ScheduleStatus.TELECOM_VERIFIED -> "Call verified by Telecom"
-    ScheduleStatus.MANUALLY_DIALED -> "Manual dial requested"
-    ScheduleStatus.REVIEW_REQUIRED -> "Check Recents before dialing again"
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Place this call?") },
+            text = { Text("Call $recipient now using the scheduled SIM.") },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; viewModel.dial(call) }) { Text("Call") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Back") } }
+        )
+    }
 }

@@ -19,8 +19,6 @@ import com.kanhaji.vaani.ui.components.VaaniLoading
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.text.DateFormat
 import java.util.Date
 
@@ -56,12 +54,7 @@ internal data class CallHistoryScreen(val numberKey: String, val contactKey: Str
                 if (status.isEmpty() && calls.isEmpty()) item { Text("No calls") }
                 calls.take(if (status.isEmpty()) limit else 0).groupBy { Instant.ofEpochMilli(it.timestampMs).atZone(zone).toLocalDate() }.forEach { (day, rows) ->
                     item(key = "day:$day") {
-                        val label = when (day) {
-                            today -> "Today"
-                            today.minusDays(1) -> "Yesterday"
-                            else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                        }
-                        Text(label, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
+                        CallDateSectionHeader(day, today)
                     }
                     items(rows, key = { it.id }) { call ->
                         val transcript = transcripts.singleOrNull { it.callId == "call_${call.timestampMs}" && it.number == call.number }

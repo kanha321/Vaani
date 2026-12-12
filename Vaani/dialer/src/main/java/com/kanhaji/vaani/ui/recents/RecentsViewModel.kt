@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 class RecentsViewModel(
     private val callLogRepository: CallLogRepository,
@@ -58,7 +59,7 @@ class RecentsViewModel(
         transcriptRepository.sessions
     ) { calls, filter, (query, searchEnabled), savedSessions ->
         val filtered = CallLogFilter.filter(calls, filter, if (searchEnabled) query else "")
-        val grouped = CallLogFilter.groupByNumber(filtered)
+        val grouped = CallLogFilter.groupByDateAndConsecutiveNumber(filtered, ZoneId.systemDefault())
         Triple(filter, query, grouped to TranscriptMatcher.matchEntries(grouped, savedSessions))
     }.flatMapLatest { (filter, query, data) ->
         recordingRepository.attachments(data.first.map { it.id }).map { recordings ->

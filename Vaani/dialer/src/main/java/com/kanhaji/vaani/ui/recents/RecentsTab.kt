@@ -39,6 +39,8 @@ import com.kanhaji.vaani.ui.recents.components.RecentsFilterChips
 import com.kanhaji.vaani.ui.recents.components.RecentsSearch
 import com.kanhaji.vaani.ui.recents.components.expansionKey
 import org.koin.androidx.compose.koinViewModel
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 internal fun RecentsTab(
@@ -62,6 +64,9 @@ internal fun RecentsTab(
     var expandedKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val toggle: (String) -> Unit = { key -> expandedKey = key.takeUnless { it == expandedKey } }
     val entries = state.entries
+    val zone = remember { ZoneId.systemDefault() }
+    val today = LocalDate.now(zone)
+    val dateGroups = remember(entries, zone) { groupCallsByDate(entries, zone) }
     val matches = remember(searching, keypad.input, entries, keypad.suggestions) {
         if (searching) keypadSearch(keypad.input, entries, keypad.suggestions) else null
     }
@@ -78,7 +83,15 @@ internal fun RecentsTab(
         val targetId = restoreScrollId ?: return@LaunchedEffect
         val index = entries.indexOfFirst { it.id == targetId }
         if (index >= 0) {
-            val listIndex = index + if (isLoadingCallHistory || state.isRefreshing) 2 else 1 // The header occupies the first item in both modes.
+            val dateHeaderCount = if (matches == null) {
+                dateGroups.indexOfFirst { group -> group.entries.any { it.id == targetId } } + 1
+            } else {
+                0
+            }
+            val leadingItems = 1 +
+                (if (isLoadingCallHistory || state.isRefreshing) 1 else 0) +
+                (if (state.errorMessage != null) 1 else 0)
+            val listIndex = index + dateHeaderCount + leadingItems
             if (listIndex <= activeList.firstVisibleItemIndex) activeList.animateScrollToItem(listIndex)
         }
         restoreScrollId = null
@@ -124,13 +137,18 @@ internal fun RecentsTab(
                     if (!loading && entries.isEmpty()) item(key = "no_recents") {
                         EmptyRecents("No recent calls", Modifier.animatedListItem(this))
                     }
-                    items(entries, key = { it.id }) { entry ->
-                        RecentsCallCard(
-                            entry, state, viewModel, snackbarHostState, undoScope,
-                            expanded = expandedKey == entry.expansionKey, onToggle = { toggle(entry.expansionKey) },
-                            onUndo = { restoreScrollId = it },
-                            modifier = Modifier.animatedListItem(this)
-                        )
+                    dateGroups.forEach { group ->
+                        item(key = "date:${group.date}") {
+                            CallDateSectionHeader(group.date, today)
+                        }
+                        items(group.entries, key = { it.id }) { entry ->
+                            RecentsCallCard(
+                                entry, state, viewModel, snackbarHostState, undoScope,
+                                expanded = expandedKey == entry.expansionKey, onToggle = { toggle(entry.expansionKey) },
+                                onUndo = { restoreScrollId = it },
+                                modifier = Modifier.animatedListItem(this)
+                            )
+                        }
                     }
                 }
             }

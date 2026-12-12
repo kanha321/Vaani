@@ -57,7 +57,7 @@ class CallRecorderCoordinatorTest {
         assertThat(bridge.lastStartMode).isEqualTo(BridgeMode.RECORD_UL_DL)
         assertThat(coordinator.state.value.status).isEqualTo(CallRecordingStatus.RECORDING)
 
-        bridge.emitRx16k(byteArrayOf(10, 0, 20, 0))
+        bridge.emitRx16k(ByteArray(32_000))
         assertThat(writer.writtenChunks).hasSize(1)
 
         coordinator.onCallStateChanged(call.copy(phase = ActiveCallPhase.DISCONNECTED))
@@ -68,6 +68,24 @@ class CallRecorderCoordinatorTest {
         val saved = repo.recordings.value.single()
         assertThat(saved.includesGemini).isFalse()
         assertThat(saved.number).isEqualTo("+919876543210")
+        assertThat(saved.durationSeconds).isEqualTo(1L)
+    }
+
+    @Test
+    fun manualRecord_belowOneSecond_discardsClip() = runTest {
+        val bridge = FakeCallAudioBridge()
+        val writer = FakeCallAudioFileWriter()
+        val (coordinator, repo, _) = createCoordinator(bridge, writer)
+        val call = activeCall()
+
+        coordinator.toggleRecording(call)
+        runCurrent()
+        bridge.emitRx16k(ByteArray(6_144))
+        coordinator.toggleRecording(call)
+        runCurrent()
+
+        assertThat(repo.recordings.value).isEmpty()
+        assertThat(writer.finishKeepFile).isFalse()
     }
 
     @Test
@@ -88,7 +106,7 @@ class CallRecorderCoordinatorTest {
         assertThat(coordinator.state.value.status).isEqualTo(CallRecordingStatus.RECORDING)
 
         coordinator.onAiGeminiPcm24k(byteArrayOf(100, 0, 100, 0, 100, 0))
-        coordinator.onAiCallerPcm16k(byteArrayOf(20, 0, 20, 0))
+        coordinator.onAiCallerPcm16k(ByteArray(32_000))
         assertThat(writer.writtenChunks).hasSize(1)
 
         // User resumes manual call; recorder re-acquires RECORD_UL_DL cleanly

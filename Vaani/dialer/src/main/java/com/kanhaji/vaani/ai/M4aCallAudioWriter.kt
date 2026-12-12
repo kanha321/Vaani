@@ -39,9 +39,10 @@ class M4aCallAudioWriter : CallAudioFileWriter {
     }
 
     @Synchronized
-    override fun writePcm16k(pcm16k: ByteArray) {
-        val enc = codec ?: return
-        if (pcm16k.isEmpty()) return
+    override fun writePcm16k(pcm16k: ByteArray): Long {
+        val enc = codec ?: return 0L
+        if (pcm16k.isEmpty()) return 0L
+        val initialSamples = totalSamples
         var offset = 0
         while (offset < pcm16k.size) {
             val inIdx = enc.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
@@ -59,6 +60,7 @@ class M4aCallAudioWriter : CallAudioFileWriter {
             offset += chunk
             drainOutput(enc, endOfStream = false)
         }
+        return totalSamples - initialSamples
     }
 
     @Synchronized

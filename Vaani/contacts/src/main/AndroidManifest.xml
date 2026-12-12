@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <permission android:name="com.kanhaji.vaani.contacts.permission.OPEN_SCREEN" android:protectionLevel="signature" />
     <application android:name=".ContactsApplication" android:label="@string/app_name"
-        android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Vaani">
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Vaani">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.APP_CONTACTS" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>

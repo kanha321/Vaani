@@ -33,12 +33,15 @@ internal fun AssistantReview(state: AssistantState, assistant: AssistantViewMode
                             Text(proposal.recipient.number)
                             Text(proposal.goal.ifBlank { "You’ll speak" })
                             if (state.sims.isEmpty()) Text("Allow phone access to select a SIM.")
-                            state.sims.forEach { sim ->
-                                FilterChip(
-                                    selected = selected == sim.subscriptionId,
-                                    onClick = { selected = sim.subscriptionId },
-                                    label = { Text(sim.label) }
-                                )
+                            when (state.sims.size) {
+                                1 -> Text("Using ${state.sims.single().label}")
+                                else -> state.sims.forEach { sim ->
+                                    FilterChip(
+                                        selected = selected == sim.subscriptionId,
+                                        onClick = { selected = sim.subscriptionId },
+                                        label = { Text(sim.label) }
+                                    )
+                                }
                             }
                         }
                     },

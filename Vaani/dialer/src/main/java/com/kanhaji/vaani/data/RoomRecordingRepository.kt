@@ -5,6 +5,7 @@ import android.net.Uri
 import com.kanhaji.core.common.coroutines.AppDispatchers
 import com.kanhaji.vaani.data.scheduling.ScheduleDatabase
 import com.kanhaji.vaani.domain.CallRecordingRepository
+import com.kanhaji.vaani.domain.CallRecordingDurationPolicy
 import com.kanhaji.vaani.model.SavedCallRecording
 import java.io.File
 import kotlinx.coroutines.*
@@ -20,6 +21,7 @@ internal class RoomRecordingRepository(
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
     private val lock = Mutex()
     private val files = RecordingFiles(context)
+    private val folderMigration = RecordingFolderMigration(files, dao)
     private val dir = files.directory
     private val loading = MutableStateFlow(true)
     override val isLoading = loading.asStateFlow()
@@ -32,16 +34,38 @@ internal class RoomRecordingRepository(
                 "deleting" -> delete(it)
                 "exporting" -> rollbackExport(it)
                 "cleanup" -> finishExport(it)
+                else -> folderMigration.recover(it)
             }
         }
+        dao.all().filter { CallRecordingDurationPolicy.isKnownShortCatalogEntry(it.recording) }
+            .forEach { delete(it) }
     }
     init { initialized.invokeOnCompletion { failure ->
         if (failure != null) catalogError.value = "Could not load the recording catalog. Restart vDialer to retry."
         loading.value = false
-    } }
+    }
+        scope.launch {
+            initialized.await()
+            settings.config.map { it.recordingDirUri }.distinctUntilChanged().collect { folder ->
+                if (folder == null) return@collect
+                try {
+                    lock.withLock {
+                        val result = folderMigration.migrate(Uri.parse(folder))
+                        if (result.failed > 0) {
+                            android.util.Log.e("VaaniRecordings", "Failed to move ${result.failed} recording groups")
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    android.util.Log.e("VaaniRecordings", "Could not migrate recordings to the selected folder", failure)
+                }
+            }
+        }
+    }
     override val recordings = flow {
         try { initialized.await(); emitAll(dao.recordings().map { rows ->
-            rows.map { it.recording.copy(callLogId = it.providerId, storageStatus = if (it.operation == "delete_failed") "Deletion failed" else null) }
+            rows.map { it.recording.copy(callLogId = it.providerId, storageStatus = folderMigration.status(it)) }
         }.onEach { loading.value = false }) } finally { loading.value = false }
     }.catch { android.util.Log.e("VaaniRecordings", "Recording catalog unavailable", it) }
         .stateIn(scope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -66,8 +90,7 @@ internal class RoomRecordingRepository(
     override fun page(limit: Int) = flow {
         initialized.await()
         emitAll(dao.page(limit).map { rows -> rows.map { row ->
-            row.recording.copy(callLogId = row.providerId, storageStatus =
-                if (row.operation == "delete_failed") "Deletion failed" else files.status(row))
+            row.recording.copy(callLogId = row.providerId, storageStatus = folderMigration.status(row))
         } })
     }.catch { catalogError.value = "Could not read the recording library."; emit(emptyList()) }.flowOn(Dispatchers.IO)
 

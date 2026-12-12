@@ -42,6 +42,7 @@ internal interface HistoryDao {
     @Query("SELECT * FROM recordings WHERE id=:id") suspend fun recording(id: String): RecordingRow?
     @Query("SELECT * FROM recordings") suspend fun all(): List<RecordingRow>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(row: RecordingRow)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putAll(rows: List<RecordingRow>)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun importRows(rows: List<RecordingRow>)
     @Query("DELETE FROM recordings WHERE id=:id") suspend fun remove(id: String)
     @Query("SELECT EXISTS(SELECT 1 FROM catalog_import WHERE name='json')") suspend fun imported(): Boolean

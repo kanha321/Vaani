@@ -18,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.kanhaji.vaani.domain.PhoneNumberUtils
 import com.kanhaji.vaani.model.CallDirection
 import com.kanhaji.vaani.model.CallLogEntry
 import com.kanhaji.vaani.model.SavedCallRecording
@@ -28,7 +27,7 @@ import com.kanhaji.vaani.ui.components.VaaniOutlinedCard
 import com.kanhaji.vaani.ui.recents.RecentNumberActions
 import com.kanhaji.vaani.ui.recordings.RecordingPlaybackState
 
-internal val CallLogEntry.expansionKey get() = numberKey.ifBlank { "row:$id" }
+internal val CallLogEntry.expansionKey get() = "row:$id"
 
 @Composable
 internal fun RecentCallRow(
@@ -59,11 +58,7 @@ internal fun RecentCallRow(
     }
     val tint = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val timeText = DateUtils.getRelativeTimeSpanString(entry.timestampMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-    val meta = buildString {
-        if (entry.direction == CallDirection.OUTGOING || entry.direction == CallDirection.INCOMING) append(entry.direction.name.lowercase().replaceFirstChar(Char::uppercase)).append(" · ")
-        append(entry.outcome)
-        append(" · ").append(timeText)
-    }
+    val meta = timeText.toString()
 
     VaaniOutlinedCard(
         onClick = onToggle,
@@ -93,11 +88,6 @@ internal fun RecentCallRow(
             )
             ExpandableContent(visible = expanded) {
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val details = listOfNotNull(entry.number.takeIf { it.isNotBlank() }, entry.numberLabel,
-                        "SIM ${entry.simSlot + 1}".takeIf { entry.simSlot >= 0 },
-                        PhoneNumberUtils.formatCallDuration(entry.durationSeconds).takeIf { entry.durationSeconds > 0 })
-                    if (details.isNotEmpty()) androidx.compose.material3.Text(details.joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium)
                     if (onSelectNumber != null && entry.number.isNotBlank()) {
                         androidx.compose.material3.TextButton(onClick = onSelectNumber) { androidx.compose.material3.Text("Use in keypad") }
                     }
@@ -107,7 +97,7 @@ internal fun RecentCallRow(
                     if (transcript != null) {
                         InlineCallTranscriptCard(transcript, transcriptExpanded, { transcriptExpanded = !transcriptExpanded }, onOpenTranscript)
                     }
-                    if (entry.number.isNotBlank()) RecentNumberActions(entry)
+                    if (entry.number.isNotBlank()) RecentNumberActions(entry, recording, transcript)
                 }
             }
         }

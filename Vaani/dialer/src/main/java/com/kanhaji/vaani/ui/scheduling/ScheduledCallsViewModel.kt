@@ -3,6 +3,7 @@ package com.kanhaji.vaani.ui.scheduling
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kanhaji.vaani.ai.scheduling.ScheduledCallDryRun
+import com.kanhaji.vaani.domain.ContactsRepository
 import com.kanhaji.vaani.domain.scheduling.CallScheduler
 import com.kanhaji.vaani.model.scheduling.ScheduleDraft
 import com.kanhaji.vaani.model.scheduling.ScheduledCall
@@ -12,13 +13,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal class ScheduledCallsViewModel(
     private val scheduler: CallScheduler,
-    private val rehearsal: ScheduledCallDryRun
+    private val rehearsal: ScheduledCallDryRun,
+    private val contacts: ContactsRepository
 ) : ViewModel() {
     private var dryRunJob: Job? = null
     private val _dryRun = MutableStateFlow<String?>(null)
@@ -26,6 +29,13 @@ internal class ScheduledCallsViewModel(
     private val _rehearsing = MutableStateFlow(false)
     val rehearsing = _rehearsing.asStateFlow()
     val schedules = scheduler.schedules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val contactNames = combine(scheduler.schedules, contacts.contacts) { calls, _ ->
+        calls.mapNotNull { call ->
+            contacts.lookupByNumber(call.draft.number)?.displayName
+                ?.takeIf(String::isNotBlank)
+                ?.let { call.id to it }
+        }.toMap()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
     fun events(id: Long) = scheduler.events(id)
     private val _availability = MutableStateFlow(ScheduleAvailability())
     val availability = _availability.asStateFlow()
@@ -47,8 +57,8 @@ internal class ScheduledCallsViewModel(
         }
     }
 
-    fun save(original: ScheduledCall?, draft: ScheduleDraft, onSaved: () -> Unit) = runAction {
-        val problem = scheduler.save(original?.id, original?.revision, draft)
+    fun save(id: Long?, revision: Long?, draft: ScheduleDraft, onSaved: () -> Unit) = runAction {
+        val problem = scheduler.save(id, revision, draft)
         if (problem == null) withContext(Dispatchers.Main) { onSaved() }
         problem
     }

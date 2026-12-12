@@ -37,6 +37,7 @@ import com.kanhaji.vaani.ui.recents.components.keypadSearchCards
 import com.kanhaji.vaani.ui.recents.components.RecentsCallCard
 import com.kanhaji.vaani.ui.recents.components.RecentsFilterChips
 import com.kanhaji.vaani.ui.recents.components.RecentsSearch
+import com.kanhaji.vaani.ui.recents.components.expansionKey
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -58,6 +59,8 @@ internal fun RecentsTab(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val inlineListState = rememberLazyListState()
     val activeList = if (keypadOpen) inlineListState else listState
+    var expandedKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val toggle: (String) -> Unit = { key -> expandedKey = key.takeUnless { it == expandedKey } }
     val entries = state.entries
     val matches = remember(searching, keypad.input, entries, keypad.suggestions) {
         if (searching) keypadSearch(keypad.input, entries, keypad.suggestions) else null
@@ -112,8 +115,11 @@ internal fun RecentsTab(
                 }
                 val loading = isLoadingCallHistory || state.isRefreshing
                 if (loading) item(key = "loading_calls") { VaaniLoading("Loading call history") }
+                state.errorMessage?.let { error -> item {
+                    androidx.compose.material3.TextButton(viewModel::refresh) { androidx.compose.material3.Text("$error · Retry") }
+                } }
                 if (matches != null) {
-                    keypadSearchCards(matches, state, viewModel, keypadViewModel, showEmpty = !loading)
+                    keypadSearchCards(matches, state, viewModel, keypadViewModel, expandedKey, toggle, showEmpty = !loading)
                 } else {
                     if (!loading && entries.isEmpty()) item(key = "no_recents") {
                         EmptyRecents("No recent calls", Modifier.animatedListItem(this))
@@ -121,6 +127,7 @@ internal fun RecentsTab(
                     items(entries, key = { it.id }) { entry ->
                         RecentsCallCard(
                             entry, state, viewModel, snackbarHostState, undoScope,
+                            expanded = expandedKey == entry.expansionKey, onToggle = { toggle(entry.expansionKey) },
                             onUndo = { restoreScrollId = it },
                             modifier = Modifier.animatedListItem(this)
                         )

@@ -67,9 +67,9 @@ internal class EndCallCoordinator(
                     awaitAudioDrain()
                     endedByGemini = true
                     onDisconnectingByGemini()
-                    logger.d(VaaniConstants.TAG_GEMINI, "Disconnecting call per Gemini end_call")
+                    logger.d(VaaniConstants.TAG_GEMINI, "Disconnecting call per Vaani end_call")
                     callController.rejectOrDisconnect()
-                    streamScope.cancel(CancellationException("Call ended by Gemini"))
+                    streamScope.cancel(CancellationException("Call ended by Vaani"))
                 }
             }
         }

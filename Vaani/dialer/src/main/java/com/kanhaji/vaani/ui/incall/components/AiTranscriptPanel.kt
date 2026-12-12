@@ -37,7 +37,7 @@ fun AiTranscriptPanel(
     ) {
         if (entries.isEmpty()) {
             Text(
-                text = "Live transcript will appear as the caller and Gemini speak...",
+                text = "Live transcript will appear as the caller and Vaani speak...",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(14.dp)
@@ -64,7 +64,7 @@ fun TranscriptLineBubble(
     isGemini: Boolean,
     text: String
 ) {
-    val speakerLabel = if (isGemini) "Gemini" else "Caller"
+    val speakerLabel = if (isGemini) "Vaani" else "Caller"
     val labelColor = if (isGemini) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
 
     Column(modifier = Modifier.fillMaxWidth()) {

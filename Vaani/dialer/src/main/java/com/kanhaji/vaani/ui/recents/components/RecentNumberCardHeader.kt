@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +27,9 @@ internal fun RecentNumberCardHeader(
     number: String,
     icon: ImageVector,
     onDial: () -> Unit,
+    count: Int = 1,
+    expanded: Boolean? = null,
+    leading: (@Composable () -> Unit)? = null,
     iconDescription: String? = null,
     tint: Color = MaterialTheme.colorScheme.primary,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -37,7 +38,7 @@ internal fun RecentNumberCardHeader(
     transcriptAvailable: Boolean = false
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        VaaniOutlinedIconBox(icon = icon, contentDescription = iconDescription, tint = tint, size = 38.dp, iconSize = 19.dp)
+        if (leading != null) leading() else VaaniOutlinedIconBox(icon = icon, contentDescription = iconDescription, tint = tint, size = 38.dp, iconSize = 19.dp)
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
@@ -49,31 +50,21 @@ internal fun RecentNumberCardHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (recordingAvailable) {
-                    Icon(
-                        imageVector = Icons.Outlined.GraphicEq,
-                        contentDescription = "Recording available",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-                if (transcriptAvailable) {
-                    Icon(
-                        imageVector = Icons.Outlined.Description,
-                        contentDescription = "Transcript available",
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                if (count > 1) Text("($count)", style = MaterialTheme.typography.labelMedium)
+                CallAttachmentIcons(recordingAvailable, transcriptAvailable)
             }
-            if (number != title && number.isNotBlank()) {
+            if (expanded == null && number != title && number.isNotBlank()) {
                 Text(number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!metadata.isNullOrBlank()) {
-                Text(metadata, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (leading != null) Icon(icon, iconDescription, Modifier.size(14.dp), tint = tint)
+                    Text(metadata, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        IconButton(onClick = rememberHapticClick(onDial), enabled = number.isNotBlank()) {
+        if (expanded != null) com.kanhaji.vaani.ui.components.AnimatedExpandChevron(expanded, if (expanded) "Collapse details" else "Expand details")
+        if (number.isNotBlank()) IconButton(onClick = rememberHapticClick(onDial), enabled = number.isNotBlank()) {
             Icon(
                 imageVector = Icons.Filled.Call,
                 contentDescription = "Call",

@@ -50,18 +50,6 @@ object TranscriptReducer {
         }
     }
 
-    fun buildOpeningGreetingPrompt(call: ActiveCallState, autoAnswered: Boolean = false): String {
-        val callerName = callerNameForGemini(call)
-        val who = callerName ?: "the caller"
-        return if (autoAnswered) {
-            "The incoming call from $who rang unanswered and you automatically picked up before voicemail. Greet them warmly, mention that the owner isn't available to pick up right now, and ask if you can take a message or help."
-        } else if (callerName != null) {
-            "The incoming call from $callerName just connected. Greet them politely, mention you are answering on the user's behalf, and ask how you can help."
-        } else {
-            "The incoming phone call just connected. Greet the caller politely, mention you are answering on the user's behalf, and ask who is calling and how you can help."
-        }
-    }
-
     private fun callerNameForGemini(call: ActiveCallState): String? =
         call.contactName?.takeIf { it.isNotBlank() && it.none(Char::isDigit) }
 

@@ -1,9 +1,9 @@
 package com.kanhaji.vaani.model
 
 enum class AutoAnswerScope(val label: String, val description: String) {
-    ALL("All incoming calls", "Everyone calling goes to Gemini if unanswered"),
+    ALL("All incoming calls", "Everyone calling goes to Vaani if unanswered"),
     CONTACTS_ONLY("Saved contacts only", "Only saved contacts trigger auto-answer"),
-    UNKNOWN_ONLY("Unknown callers only", "Only unsaved numbers go to Gemini screening")
+    UNKNOWN_ONLY("Unknown callers only", "Only unsaved numbers go to Vaani screening")
 }
 
 data class GeminiConfig(

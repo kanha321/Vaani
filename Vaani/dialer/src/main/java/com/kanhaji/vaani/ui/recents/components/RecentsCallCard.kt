@@ -20,6 +20,8 @@ internal fun RecentsCallCard(
     viewModel: RecentsViewModel,
     snackbarHostState: SnackbarHostState,
     undoScope: CoroutineScope,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onUndo: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -30,7 +32,7 @@ internal fun RecentsCallCard(
             val label = entry.displayName?.takeIf(String::isNotBlank) ?: entry.number.ifBlank { "call entry" }
             undoScope.launch {
                 snackbarHostState.showUndoDeleteSnackbar(
-                    message = "Deleted $label",
+                    message = "Deleted latest call with $label",
                     item = entry,
                     onUndo = { restored ->
                         viewModel.restoreDeleted(restored)
@@ -42,7 +44,7 @@ internal fun RecentsCallCard(
         },
         modifier = modifier
     ) {
-        CallLogEntryRow(entry, state, viewModel, onDial = { viewModel.dial(entry.number) })
+        CallLogEntryRow(entry, state, viewModel, expanded, onToggle, onDial = { viewModel.dial(entry.number) })
     }
 }
 
@@ -51,6 +53,8 @@ internal fun CallLogEntryRow(
     entry: CallLogEntry,
     state: RecentsUiState,
     viewModel: RecentsViewModel,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onDial: () -> Unit,
     modifier: Modifier = Modifier,
     onSelectNumber: (() -> Unit)? = null
@@ -60,6 +64,8 @@ internal fun CallLogEntryRow(
     val recording = state.recordingMatches[entry.id]
     RecentCallRow(
         entry = entry,
+        expanded = expanded,
+        onToggle = onToggle,
         onDial = onDial,
         modifier = modifier,
         onSelectNumber = onSelectNumber,

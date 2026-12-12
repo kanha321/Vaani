@@ -8,23 +8,31 @@ import com.kanhaji.vaani.routes.ContactLookup
 import com.kanhaji.vaani.routes.SuiteIntents
 import com.kanhaji.vaani.routes.SuiteRoute
 import com.kanhaji.vaani.routes.SuiteScreen
-import com.kanhaji.vaani.ui.components.VaaniContactMenu
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.kanhaji.vaani.ui.components.VaaniOutlinedButton
+import com.kanhaji.vaani.model.CallLogEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun RecentNumberActions(number: String, expanded: Boolean, onDismiss: () -> Unit) {
+internal fun RecentNumberActions(entry: CallLogEntry) {
+    val number = entry.number
     val context = LocalContext.current
     val shell = LocalShellController.current
     val scope = rememberCoroutineScope()
-    VaaniContactMenu(
-        expanded = expanded,
-        onDismiss = onDismiss,
-        onMessage = {
+    val navigator = com.kanhaji.core.navigation.navigator.LocalNavigator.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ActionIcon(Icons.Outlined.Message, "Message") {
             if (!SuiteIntents.open(context, SuiteRoute(SuiteScreen.THREAD, number))) shell.showSnackbar("No messaging app found")
-        },
-        onOpenContact = {
+        }
+        ActionIcon(if (entry.contactKey == null) Icons.Outlined.PersonAdd else Icons.Outlined.Person, if (entry.contactKey == null) "Add contact" else "View contact") {
             scope.launch {
                 val uri = withContext(Dispatchers.IO) { ContactLookup.byNumber(context.contentResolver, number) }
                 val route = if (uri == null) SuiteRoute(SuiteScreen.CONTACT_NEW, number)
@@ -32,5 +40,24 @@ internal fun RecentNumberActions(number: String, expanded: Boolean, onDismiss: (
                 if (!SuiteIntents.open(context, route)) shell.showSnackbar("No contacts app found")
             }
         }
-    )
+        ActionIcon(Icons.Outlined.History, "Call history") {
+            navigator.navigate(CallHistoryScreen(entry.numberKey, entry.contactKey, entry.displayName ?: number))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RowScope.ActionIcon(icon: ImageVector, label: String, click: () -> Unit) {
+    Box(Modifier.weight(1f)) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState()
+        ) {
+            VaaniOutlinedButton(click, Modifier.fillMaxWidth().heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
+                Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
+            }
+        }
+    }
 }

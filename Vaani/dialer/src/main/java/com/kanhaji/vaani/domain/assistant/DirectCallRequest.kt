@@ -15,7 +15,7 @@ internal data class DirectCallRequest(val number: String, val redactedRequest: S
         }
 
         private val personal = Regex(
-            """\b(?:i(?: am| m)? (?:going to |will |ll |want to )?(?:take over|(?:handle|make|take) (?:this |the )?call myself|(?:speak|talk) (?:myself|directly|to (?:him|her|them) myself))|i ll (?:take over|handle (?:it|this call)|speak|talk)|(?:let me|i will) (?:speak|talk|take over)|(?:do not|don t|never) (?:take over|speak for me)|(?:turn off|disable) gemini)\b"""
+            """\b(?:i(?: am| m)? (?:going to |will |ll |want to )?(?:take over|(?:handle|make|take) (?:this |the )?call myself|(?:speak|talk) (?:myself|directly|to (?:him|her|them) myself))|i ll (?:take over|handle (?:it|this call)|speak|talk)|(?:let me|i will) (?:speak|talk|take over)|(?:do not|don t|never) (?:take over|speak for me)|(?:turn off|disable) (?:vaani|gemini))\b"""
         )
 
         fun userWillSpeak(text: String) = personal.containsMatchIn(

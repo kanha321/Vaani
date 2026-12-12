@@ -71,7 +71,7 @@ class AutoAnswerCoordinatorTest {
 
         h.controller.setActiveCall(call.copy(phase = ActiveCallPhase.ACTIVE))
         runCurrent()
-        assertThat(h.client.sentGreetings.single()).contains("rang unanswered")
+        assertThat(h.client.connectCalls.single().second.systemInstruction).contains("rang unanswered")
 
         h.orchestrator.stopSession()
     }

@@ -20,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -53,13 +55,18 @@ class RecentsViewModel(
         visibleCallsFlow,
         filterFlow,
         combine(queryFlow, textSearchEnabled, ::Pair),
-        transcriptRepository.sessions,
-        recordingRepository.recordings
-    ) { calls, filter, (query, searchEnabled), savedSessions, savedRecordings ->
+        transcriptRepository.sessions
+    ) { calls, filter, (query, searchEnabled), savedSessions ->
         val filtered = CallLogFilter.filter(calls, filter, if (searchEnabled) query else "")
-        val tMatches = TranscriptMatcher.matchEntries(filtered, savedSessions)
-        val rMatches = RecordingMatcher.matchEntries(filtered, savedRecordings)
-        Triple(filter, query, Triple(filtered, tMatches, rMatches))
+        val grouped = CallLogFilter.groupByNumber(filtered)
+        Triple(filter, query, grouped to TranscriptMatcher.matchEntries(grouped, savedSessions))
+    }.flatMapLatest { (filter, query, data) ->
+        recordingRepository.attachments(data.first.map { it.id }).map { recordings ->
+            val byCall = recordings.groupBy { it.callLogId }.mapNotNull { (id, segments) ->
+                id?.let { it to segments.maxBy { rec -> rec.startedAtMs } }
+            }.toMap()
+            Triple(filter, query, Triple(data.first, data.second, byCall))
+        }
     }
 
     val uiState: StateFlow<RecentsUiState> = combine(
@@ -95,7 +102,7 @@ class RecentsViewModel(
             refreshingFlow.value = true
             when (val res = callLogRepository.refresh()) {
                 is DialerResult.Success -> errorFlow.value = null
-                is DialerResult.Failure -> if (res.error !is DialerError.MissingPermission) {
+                is DialerResult.Failure -> if (res.error == DialerError.MissingPermission) errorFlow.value = "Call history permission required" else {
                     errorFlow.value = (res.error as? DialerError.PlatformFailure)?.reason
                 }
             }

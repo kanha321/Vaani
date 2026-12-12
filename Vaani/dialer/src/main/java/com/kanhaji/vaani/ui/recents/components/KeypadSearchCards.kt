@@ -24,6 +24,8 @@ internal fun LazyListScope.keypadSearchCards(
     state: RecentsUiState,
     recents: RecentsViewModel,
     keypad: KeypadViewModel,
+    expandedKey: String?,
+    toggle: (String) -> Unit,
     showEmpty: Boolean
 ) {
     if (showEmpty && matches.calls.isEmpty() && matches.contacts.isEmpty()) item(key = "no_matches") {
@@ -36,6 +38,8 @@ internal fun LazyListScope.keypadSearchCards(
             entry = entry,
             state = state,
             viewModel = recents,
+            expanded = expandedKey == entry.expansionKey,
+            onToggle = { toggle(entry.expansionKey) },
             onDial = { keypad.placeCall(entry.number) },
             onSelectNumber = { keypad.setNumber(entry.number) },
             modifier = Modifier.animatedListItem(this)

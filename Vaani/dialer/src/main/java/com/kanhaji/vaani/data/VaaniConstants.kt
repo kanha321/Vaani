@@ -11,7 +11,6 @@ object VaaniConstants {
     const val CHANNEL_ONGOING_CALLS = "vaani_ongoing_calls_v1"
     const val CALL_NOTIFICATION_ID = 1001
 
-    const val CALL_LOG_QUERY_LIMIT = 300
 
     val RUNTIME_PERMISSIONS = listOf(
         Manifest.permission.READ_CONTACTS,

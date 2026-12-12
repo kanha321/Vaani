@@ -48,3 +48,11 @@ data class RecordingsHistoryNavScreen(val selectedRecordingId: String? = null) :
         RecordingsScreen(initialRecordingId = selectedRecordingId)
     }
 }
+
+@Serializable
+data object InstructionsNavScreen : NavScreen {
+    @Composable
+    override fun Content() {
+        com.kanhaji.vaani.ui.settings.AssistantInstructionsScreen()
+    }
+}

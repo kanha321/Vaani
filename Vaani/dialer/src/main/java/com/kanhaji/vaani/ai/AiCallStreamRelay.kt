@@ -8,7 +8,7 @@ import com.kanhaji.vaani.domain.GeminiLiveClient
 import com.kanhaji.vaani.domain.GeminiLogger
 import com.kanhaji.vaani.domain.GeminiServerEvent
 import com.kanhaji.vaani.domain.LocalMonitor
-import com.kanhaji.vaani.domain.TranscriptReducer
+import com.kanhaji.vaani.domain.CallActivation
 import com.kanhaji.vaani.model.ActiveCallPhase
 import com.kanhaji.vaani.model.ActiveCallState
 import com.kanhaji.vaani.model.AiCallStatus
@@ -23,7 +23,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 
 internal class AiCallStreamRelay(
     private val callController: CallController,
@@ -38,9 +37,7 @@ internal class AiCallStreamRelay(
         call: ActiveCallState,
         autoMuteMic: Boolean,
         monitorLocally: Boolean,
-        sendGreeting: Boolean,
-        autoAnswered: Boolean = false,
-        scheduled: Boolean = false,
+        activation: CallActivation,
         isCurrentSession: () -> Boolean,
         onStatus: (AiCallStatus) -> Unit,
         onTranscript: (TranscriptSpeaker, String) -> Unit,
@@ -56,9 +53,8 @@ internal class AiCallStreamRelay(
             recorderCoordinator?.onAiReleasedBridge(stillActive)
             return
         }
-        logger.d(VaaniConstants.TAG_GEMINI, "Relay started (autoMuteMic=$autoMuteMic, monitor=$monitorLocally, greeting=$sendGreeting)")
+        logger.d(VaaniConstants.TAG_GEMINI, "Relay started (autoMuteMic=$autoMuteMic, monitor=$monitorLocally)")
         var mutedByAi = false
-        var loggedFirstRx = false
         var loggedFirstTx = false
         val endCall = EndCallCoordinator(callController, geminiClient, logger, clockMs)
         try {
@@ -67,14 +63,15 @@ internal class AiCallStreamRelay(
             onStatus(AiCallStatus.LISTENING)
             coroutineScope {
                 val streamScope = this
+                val opening = CallOpeningGate()
                 launch {
-                    callController.callState.first { it == null || it.phase == ActiveCallPhase.DISCONNECTED || (scheduled && (it.callId != call.callId || it.phase != ActiveCallPhase.ACTIVE)) }
+                    callController.callState.first { it == null || it.phase == ActiveCallPhase.DISCONNECTED || it.callId != call.callId || it.phase != ActiveCallPhase.ACTIVE }
                     streamScope.cancel()
                 }
                 launch { audioBridge.errors.collect { msg -> onError(msg); streamScope.cancel(CancellationException(msg)) } }
                 launch {
                     audioBridge.rxPcm16k.collect { pcm ->
-                        if (!loggedFirstRx) { loggedFirstRx = true; logger.d(VaaniConstants.TAG_GEMINI, "First RX 16k chunk -> Gemini (${pcm.size}B)") }
+                        opening.observe(pcm)
                         recorderCoordinator?.onAiCallerPcm16k(pcm)
                         geminiClient.sendAudio16k(pcm)
                     }
@@ -82,17 +79,20 @@ internal class AiCallStreamRelay(
                 launch {
                     geminiClient.events.collect { event ->
                         if (!isCurrentSession()) return@collect
+                        if (event is GeminiServerEvent.AudioChunk24k || event is GeminiServerEvent.ModelTranscript || event == GeminiServerEvent.Interrupted) opening.suppress()
                         if (event is GeminiServerEvent.AudioChunk24k && !loggedFirstTx) {
-                            loggedFirstTx = true; logger.d(VaaniConstants.TAG_GEMINI, "First Gemini 24k chunk -> uplink (${event.pcm24k.size}B)")
+                            loggedFirstTx = true; logger.d(VaaniConstants.TAG_GEMINI, "First Vaani 24k chunk -> uplink (${event.pcm24k.size}B)")
                         }
                         handleEvent(
                             event, endCall, streamScope, onStatus, onTranscript, onFlushTranscripts, onEndedByGemini, onError
                         )
                     }
                 }
-                if (sendGreeting) launch { yield()
-                    if (scheduled) geminiClient.sendScheduledOpening("The scheduled call has connected. Begin using the saved task.")
-                    else geminiClient.sendClientGreeting(TranscriptReducer.buildOpeningGreetingPrompt(call, autoAnswered)) }
+                launch {
+                    opening.sendWhenReady(activation, geminiClient) {
+                        isCurrentSession() && callController.callState.value?.let { it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE } == true
+                    }
+                }
             }
         } finally {
             withContext(NonCancellable) {
@@ -141,7 +141,7 @@ internal class AiCallStreamRelay(
             is GeminiServerEvent.ToolCallCancellation -> endCall.cancelIfMatching(event.ids)
             is GeminiServerEvent.ServerError -> { onError(event.message); streamScope.cancel(CancellationException(event.message)) }
             is GeminiServerEvent.Disconnected -> {
-                val msg = event.reason ?: "Gemini Live disconnected"
+                val msg = event.reason ?: "Vaani Live disconnected"
                 onError(msg); streamScope.cancel(CancellationException(msg))
             }
             else -> Unit

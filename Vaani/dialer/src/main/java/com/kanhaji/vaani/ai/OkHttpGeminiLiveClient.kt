@@ -65,7 +65,7 @@ class OkHttpGeminiLiveClient(
         if (prompt.isNotBlank()) activeSocket?.send(GeminiProtocol.buildClientContentJson(prompt))
     }
 
-    override suspend fun sendScheduledOpening(prompt: String) { sendRealtimeText(prompt) }
+    override suspend fun sendCallOpening(prompt: String) { sendRealtimeText(prompt) }
     internal fun sendRealtimeText(text: String): Boolean =
         activeSocket?.send(GeminiProtocol.buildRealtimeTextJson(text)) == true
 
@@ -112,7 +112,7 @@ class OkHttpGeminiLiveClient(
         return withTimeoutOrNull(SETUP_TIMEOUT_MS) { deferred.await() }
             ?: run {
                 socket.close(1000, "Setup timeout")
-                DialerResult.Failure(DialerError.PlatformFailure("Gemini Live setup timed out"))
+                DialerResult.Failure(DialerError.PlatformFailure("Vaani Live setup timed out"))
             }
     }
 

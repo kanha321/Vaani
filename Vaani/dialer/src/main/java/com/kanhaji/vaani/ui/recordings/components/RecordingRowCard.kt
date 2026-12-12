@@ -16,6 +16,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,13 @@ fun RecordingRowCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var accessRestored by androidx.compose.runtime.remember(recording.id) { androidx.compose.runtime.mutableStateOf(false) }
+    val requestAccess: (android.net.Uri) -> Unit = { uri ->
+        accessRestored = android.provider.DocumentsContract.getTreeDocumentId(uri) ==
+            android.provider.DocumentsContract.getTreeDocumentId(android.net.Uri.parse(recording.filePath)) &&
+            com.kanhaji.vaani.data.SafRecordingStorage.takeFolderPermission(context, uri)
+    }
     val isActive = playback.activeId == recording.id
     val isPlaying = isActive && playback.isPlaying
     val title = recording.contactName?.takeIf { it.isNotBlank() } ?: recording.number.ifBlank { "Unknown caller" }
@@ -61,6 +70,13 @@ fun RecordingRowCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (recording.includesGemini) VaaniStatusPill(text = "Includes AI")
+                    }
+                    recording.storageStatus?.takeUnless { accessRestored && it == "Folder access needed" }?.let { status -> Text(status) }
+                    if (!accessRestored && recording.storageStatus == "Folder access needed") {
+                        val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+                            if (uri != null) requestAccess(uri)
+                        }
+                        androidx.compose.material3.TextButton({ pick.launch(android.net.Uri.parse(recording.filePath)) }) { Text("Restore folder access") }
                     }
                     Text(if (isActive && playback.isPreparing) "Loading recording…" else meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

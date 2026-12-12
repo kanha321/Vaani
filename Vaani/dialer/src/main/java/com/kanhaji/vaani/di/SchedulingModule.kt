@@ -27,6 +27,7 @@ import org.koin.dsl.module
 
 internal val schedulingModule = module {
     single { Room.databaseBuilder(androidContext(), ScheduleDatabase::class.java, ScheduleDatabase.NAME).build() }
+    single { com.kanhaji.vaani.telecom.CallOutcomeObserver(get(), get()) }
     single<ScheduledCallStore> { RoomScheduledCallStore(get()) }
     single<ScheduleAlarms> { AndroidScheduleAlarms(androidContext()) }
     single<ScheduleAlerts> { ScheduleReminder(androidContext()) }
@@ -42,5 +43,6 @@ internal val schedulingModule = module {
         val dispatchers = get<AppDispatchers>()
         ScheduledCallDryRun(get(), get()) { OkHttpGeminiLiveClient(http, dispatchers) }
     }
+    viewModel { com.kanhaji.vaani.ui.recents.CallHistoryViewModel(get(), get(), get(), get(), androidContext()) }
     viewModel { ScheduledCallsViewModel(get(), get()) }
 }

@@ -8,17 +8,14 @@ import com.kanhaji.vaani.ai.AndroidGeminiLogger
 import com.kanhaji.vaani.ai.LocalAudioMonitor
 import com.kanhaji.vaani.ai.OkHttpGeminiLiveClient
 import com.kanhaji.vaani.data.AndroidCallLogRepository
-import com.kanhaji.vaani.data.AndroidCallRecordingStorageBridge
 import com.kanhaji.vaani.data.AndroidContactsRepository
 import com.kanhaji.vaani.data.AndroidSimProvider
-import com.kanhaji.vaani.data.FileCallRecordingRepository
 import com.kanhaji.vaani.data.FileCallTranscriptRepository
 import com.kanhaji.vaani.data.KSafeGeminiSettingsRepository
 import com.kanhaji.vaani.domain.CallAudioBridge
 import com.kanhaji.vaani.domain.CallController
 import com.kanhaji.vaani.domain.CallLogRepository
 import com.kanhaji.vaani.domain.CallRecordingRepository
-import com.kanhaji.vaani.domain.CallRecordingStorageBridge
 import com.kanhaji.vaani.domain.CallTranscriptRepository
 import com.kanhaji.vaani.domain.ContactsRepository
 import com.kanhaji.vaani.domain.DialerRoleChecker
@@ -50,16 +47,14 @@ val vaaniDataModule = module {
         AndroidContactsRepository(androidContext(), androidContext().contentResolver, get())
     }
     single<CallLogRepository> {
-        AndroidCallLogRepository(androidContext(), androidContext().contentResolver, get(), get(), get(), get())
+        AndroidCallLogRepository(androidContext(), androidContext().contentResolver, get(), get(), get(), get(), get())
     }
     single<GeminiSettingsRepository> { KSafeGeminiSettingsRepository(get()) }
     single<CallTranscriptRepository> {
         FileCallTranscriptRepository(File(androidContext().filesDir, "vaani_call_transcripts.json"), get())
     }
-    single<CallRecordingStorageBridge> { AndroidCallRecordingStorageBridge(androidContext(), get(), get()) }
     single<CallRecordingRepository> {
-        val dir = androidContext().filesDir
-        FileCallRecordingRepository(File(dir, "vaani_call_recordings.json"), File(dir, "call_recordings"), get(), get())
+        com.kanhaji.vaani.data.RoomRecordingRepository(androidContext(), get(), get(), get())
     }
 }
 

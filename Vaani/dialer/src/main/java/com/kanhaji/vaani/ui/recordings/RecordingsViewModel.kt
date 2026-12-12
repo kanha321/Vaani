@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -24,9 +25,13 @@ class RecordingsViewModel(
         repository.deleteRecording(rec.id)
     }
 
-    val recordings: StateFlow<List<SavedCallRecording>> = combine(repository.recordings, deleteStore.staged) { list, staged ->
+    private val limit = MutableStateFlow(50)
+    val hasMore = combine(repository.count, limit) { count, shown -> count > shown }
+    fun loadMore() { limit.value += 50 }
+    suspend fun reveal(id: String) { limit.value = maxOf(limit.value, repository.position(id)) }
+    val recordings: StateFlow<List<SavedCallRecording>> = combine(limit.flatMapLatest(repository::page), deleteStore.staged) { list, staged ->
         if (staged.isEmpty()) list else list.filterNot { it.id in staged }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), repository.recordings.value)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val playback: StateFlow<RecordingPlaybackState> = player.playback
 
@@ -41,6 +46,7 @@ class RecordingsViewModel(
 
     fun commitDelete(recording: SavedCallRecording) = deleteStore.commit(recording)
 
+    val error = repository.error
     val isLoading = repository.isLoading
     private val clearing = MutableStateFlow(false)
     val isClearing = clearing.asStateFlow()

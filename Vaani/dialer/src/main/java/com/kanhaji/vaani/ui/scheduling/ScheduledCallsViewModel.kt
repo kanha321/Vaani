@@ -69,7 +69,7 @@ internal class ScheduledCallsViewModel(
             return
         }
         _rehearsing.value = true
-        _dryRun.value = "Connecting to Gemini Live…"
+        _dryRun.value = "Connecting to Vaani Live…"
         dryRunJob = viewModelScope.launch {
             try {
                 _dryRun.value = withContext(Dispatchers.IO) {

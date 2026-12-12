@@ -68,7 +68,7 @@ internal fun AssistantComposer(
                     number, { number = it.take(32); invalid = false },
                     label = { Text("Phone number") }, singleLine = true, isError = invalid,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    supportingText = { Text(if (invalid) "Enter a valid phone number." else "Gemini receives only the last four digits.") }
+                    supportingText = { Text(if (invalid) "Enter a valid phone number." else "Vaani receives only the last four digits.") }
                 )
             },
             confirmButton = {

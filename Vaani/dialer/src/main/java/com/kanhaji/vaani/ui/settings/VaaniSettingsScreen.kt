@@ -41,6 +41,7 @@ fun VaaniSettingsScreen(
     val vaaniState by vaaniViewModel.uiState.collectAsStateWithLifecycle()
     val themeState by themeViewModel.uiState.collectAsStateWithLifecycle()
     val onThemeEvent = remember(themeViewModel) { { event: SettingsUiEvent -> themeViewModel.onEvent(event) } }
+    val navigator = com.kanhaji.core.navigation.navigator.LocalNavigator.current
     val onBack = LocalSuiteBack.current
 
     val scrollState = rememberScrollState()
@@ -66,7 +67,7 @@ fun VaaniSettingsScreen(
                 onEditModel = { vaaniViewModel.showModelDialog(true) },
                 onEditThinkingLevel = { vaaniViewModel.showThinkingDialog(true) },
                 onEditVoice = { vaaniViewModel.showVoiceDialog(true) },
-                onEditPrompt = { vaaniViewModel.showPromptDialog(true) },
+                onEditPrompt = { navigator.navigate(com.kanhaji.vaani.navigation.InstructionsNavScreen) },
                 onToggleMonitor = vaaniViewModel::toggleMonitorLocally,
                 onToggleAutoMute = vaaniViewModel::toggleAutoMuteMic,
                 onToggleAutoAnswer = vaaniViewModel::toggleAutoAnswer,

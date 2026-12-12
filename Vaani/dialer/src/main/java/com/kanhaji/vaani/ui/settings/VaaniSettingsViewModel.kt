@@ -43,10 +43,6 @@ class VaaniSettingsViewModel(
         dialogState.value = dialogState.value.copy(showVoiceDialog = show)
     }
 
-    fun showPromptDialog(show: Boolean) {
-        dialogState.value = dialogState.value.copy(showPromptDialog = show)
-    }
-
     fun saveApiKey(key: String) {
         repository.saveApiKey(key)
         showApiKeyDialog(false)
@@ -74,7 +70,6 @@ class VaaniSettingsViewModel(
 
     fun savePrompt(prompt: String) {
         repository.updateSystemPrompt(prompt)
-        showPromptDialog(false)
     }
 
     fun toggleMonitorLocally(enabled: Boolean) = repository.setMonitorLocally(enabled)

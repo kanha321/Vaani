@@ -78,7 +78,7 @@ fun TranscriptHistoryScreen(
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("No saved AI transcripts yet", style = MaterialTheme.typography.titleMedium)
-                        Text("Conversations handled by Gemini Live appear here automatically after calls end.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Conversations handled by Vaani Live appear here automatically after calls end.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {

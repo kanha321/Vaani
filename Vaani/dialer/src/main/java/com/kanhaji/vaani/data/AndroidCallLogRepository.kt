@@ -24,15 +24,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-class AndroidCallLogRepository(
+internal class AndroidCallLogRepository(
     private val context: Context,
     private val contentResolver: ContentResolver,
     private val contactsRepository: ContactsRepository,
     private val simProvider: AndroidSimProvider,
     private val dispatchers: AppDispatchers,
-    private val roleChecker: DialerRoleChecker
+    private val roleChecker: DialerRoleChecker, private val db: com.kanhaji.vaani.data.scheduling.ScheduleDatabase
 ) : CallLogRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
@@ -40,6 +42,7 @@ class AndroidCallLogRepository(
     override val calls: StateFlow<List<CallLogEntry>> = _calls.asStateFlow()
     @Volatile private var observerRegistered = false
 
+    private val refreshLock = Mutex()
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
             scope.launch { refresh() }
@@ -53,8 +56,14 @@ class AndroidCallLogRepository(
         }
         ensureObserver()
         runCatching {
-            val raw = CallLogQueryHelper.queryCallLog(contentResolver, contactsRepository, simProvider)
-            _calls.value = CallLogFilter.collapseDuplicateEntries(raw)
+            refreshLock.withLock {
+            val country = context.getSystemService(android.telephony.TelephonyManager::class.java)?.networkCountryIso.orEmpty()
+                .ifBlank { java.util.Locale.getDefault().country }.uppercase(java.util.Locale.ROOT)
+            val raw = CallLogQueryHelper.queryCallLog(contentResolver, contactsRepository, simProvider, country)
+            val calls = reconcileAttempts(raw, db.history(), country)
+            db.callIndex().replace(calls.map(::HistoryEntry))
+            _calls.value = calls
+            }
         }.fold(
             onSuccess = { DialerResult.Success(Unit) },
             onFailure = { error ->

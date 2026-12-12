@@ -96,7 +96,7 @@ fun InlineCallTranscriptCard(
     onOpenTranscript: (() -> Unit)?
 ) {
     val preview = transcript.lines.firstOrNull()?.let { line ->
-        val speaker = if (line.speaker == SavedTranscriptSpeaker.GEMINI) "Gemini" else "Caller"
+        val speaker = if (line.speaker == SavedTranscriptSpeaker.GEMINI) "Vaani" else "Caller"
         "$speaker: ${line.text}"
     }
 

@@ -41,7 +41,7 @@ internal class CallScheduler(
     fun hasAlarmAccess() = alarms.hasAccess()
 
     suspend fun save(id: Long?, revision: Long?, draft: ScheduleDraft): String? = mutex.withLock {
-        if (!hasGeminiKey()) return "Add a Gemini API key in Settings before scheduling a call."
+        if (!hasGeminiKey()) return "Add a Vaani API key in Settings before scheduling a call."
         if (!alarms.hasAccess()) return "Allow exact alarms in Scheduled calls before saving."
         if (telecom.availableSims().none { it.subscriptionId == draft.subscriptionId }) {
             return "Choose an available calling SIM."
@@ -90,7 +90,7 @@ internal class CallScheduler(
         if (time !in call.draft.startsAt until call.draft.endsAt || !SchedulePolicy.isCallingTime(call.draft, time)) {
             return "This call is outside its allowed window."
         }
-        if (!hasGeminiKey()) return "Add a Gemini API key in Settings."
+        if (!hasGeminiKey()) return "Add a Vaani API key in Settings."
         telecom.checkReady(call)?.let { return it }
         // Persist review first. A process death around Telecom must never cause another dial.
         if (!store.transition(call, ScheduleStatus.REVIEW_REQUIRED, time)) return "This schedule has changed."

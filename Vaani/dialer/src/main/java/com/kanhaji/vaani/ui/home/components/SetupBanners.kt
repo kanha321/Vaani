@@ -53,7 +53,7 @@ fun SetupBanners(
         }
         ExpandableContent(visible = state.autoAnswerMissingKey) {
             Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                PromptCard(Icons.Outlined.AutoAwesome, "Auto-Answer Needs API Key", "Add a Gemini API key in Settings.", "Settings", onOpenSettings)
+                PromptCard(Icons.Outlined.AutoAwesome, "Auto-Answer Needs API Key", "Add a Vaani API key in Settings.", "Settings", onOpenSettings)
             }
         }
     }

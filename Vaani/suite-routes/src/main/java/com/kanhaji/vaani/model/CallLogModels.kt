@@ -24,5 +24,11 @@ data class CallLogEntry(
     val direction: CallDirection,
     val timestampMs: Long,
     val durationSeconds: Long,
-    val simSlot: Int = -1
+    val simSlot: Int = -1,
+    val account: String = "",
+    val numberKey: String = number,
+    val contactKey: String? = null,
+    val outcome: String = "",
+    val count: Int = 1,
+    val numberLabel: String? = null
 )

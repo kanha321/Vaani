@@ -13,7 +13,9 @@ data class SavedCallRecording(
     val durationSeconds: Long,
     val filePath: String,
     val sizeBytes: Long,
-    val includesGemini: Boolean = false
+    val includesGemini: Boolean = false,
+    val storageStatus: String? = null,
+    val callLogId: Long? = null
 )
 
 enum class CallRecordingStatus {

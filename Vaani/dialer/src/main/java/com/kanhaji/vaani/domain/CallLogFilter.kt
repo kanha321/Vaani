@@ -9,6 +9,11 @@ object CallLogFilter {
 
     private const val DUPLICATE_WINDOW_MS = 2_000L
 
+    fun groupByNumber(entries: List<CallLogEntry>): List<CallLogEntry> =
+        entries.groupBy { it.numberKey.ifBlank { "private:${it.id}" } }.values.map { attempts ->
+            attempts.first().copy(count = attempts.size)
+        }
+
     fun collapseDuplicateEntries(entries: List<CallLogEntry>): List<CallLogEntry> {
         if (entries.isEmpty()) return emptyList()
         val sorted = entries.sortedByDescending { it.timestampMs }

@@ -69,14 +69,14 @@ fun AiCallControls(
                 VaaniOutlinedIconButton(
                     onClick = onToggleMonitor,
                     icon = if (aiSession.localMonitorEnabled) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
-                    contentDescription = "Monitor Gemini audio",
+                    contentDescription = "Monitor Vaani audio",
                     tint = if (aiSession.localMonitorEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 VaaniOutlinedButton(onClick = onToggleAssistant) {
                     Icon(Icons.Outlined.SmartToy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (hasGeminiKey) "Let Gemini Talk" else "Let Gemini Talk (Setup Key)")
+                    Text(if (hasGeminiKey) "Let Vaani Talk" else "Let Vaani Talk (Setup Key)")
                 }
             }
         }

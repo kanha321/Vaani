@@ -102,9 +102,9 @@ private fun AssistantScreen(viewModel: AssistantViewModel = koinViewModel()) {
                 item {
                     when (state.connection) {
                         AssistantConnection.NO_KEY -> OutlinedButton(onClick = { navigator.navigate(SettingsNavScreen) }) {
-                            Text("Set up Gemini in Settings")
+                            Text("Set up Vaani in Settings")
                         }
-                        AssistantConnection.ERROR -> Text("Gemini Live disconnected. Check your connection or settings.")
+                        AssistantConnection.ERROR -> Text("Vaani Live disconnected. Check your connection or settings.")
                         AssistantConnection.IN_CALL -> Text("Assistant is paused during calls.")
                         AssistantConnection.READY -> if (state.lines.isEmpty()) Text("Ask to make or schedule a call.")
                         else -> Unit
@@ -117,7 +117,7 @@ private fun AssistantScreen(viewModel: AssistantViewModel = koinViewModel()) {
                         Text(listOf(choice.name, choice.label, choice.number).filter(String::isNotBlank).joinToString(" · "))
                     }
                 }
-                if (showProgress) item { VaaniLoading(if (state.waiting) "Waiting for Gemini" else "Connecting to Gemini Live") }
+                if (showProgress) item { VaaniLoading(if (state.waiting) "Waiting for Vaani" else "Connecting to Vaani Live") }
                 state.notice?.let { item { Text(it) } }
                 if (state.connection in setOf(AssistantConnection.ERROR, AssistantConnection.IN_CALL, AssistantConnection.INACTIVE)) {
                     item { TextButton(onClick = viewModel::retry) { Text("Reconnect") } }

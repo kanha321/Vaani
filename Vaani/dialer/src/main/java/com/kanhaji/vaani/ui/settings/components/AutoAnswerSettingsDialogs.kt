@@ -27,11 +27,11 @@ fun AutoAnswerSettingsDialogs(
                 val sec = value.roundToInt()
                 if (sec == 0) "Instant (0s)" else "$sec seconds"
             },
-            statSubtitle = "Time before Gemini picks up",
+            statSubtitle = "Time before Vaani picks up",
             sliderIcon = Icons.Outlined.Timer,
             minLabel = "0s",
             maxLabel = "30s",
-            description = "Set below your carrier's voicemail/not-answering timeout (usually 20–30s) so Gemini answers first.",
+            description = "Set below your carrier's voicemail/not-answering timeout (usually 20–30s) so Vaani answers first.",
             onApply = { viewModel.selectAutoAnswerDelay(it.roundToInt()) },
             onReset = { viewModel.selectAutoAnswerDelay(GeminiConfig.DEFAULT_AUTO_ANSWER_DELAY_SECONDS) },
             onDismiss = { viewModel.showAutoAnswerDelayDialog(false) }

@@ -1,5 +1,6 @@
 package com.kanhaji.vaani.telecom.scheduling
 
+import com.kanhaji.vaani.domain.CallActivation
 import android.content.Context
 import android.telecom.Call
 import android.telecom.TelecomManager
@@ -52,7 +53,8 @@ internal class ScheduledCallObserver(
                         }
                     }
                     if (active?.callId == callId && active.phase == ActiveCallPhase.ACTIVE) {
-                        ai.startOnActiveCall(active, draft)
+                        val activation = if (verified.immediateDraft != null) CallActivation.Immediate(draft) else CallActivation.Scheduled(draft)
+                        ai.startOnActiveCall(active, activation)
                     }
                 }
             } catch (_: android.database.sqlite.SQLiteException) {

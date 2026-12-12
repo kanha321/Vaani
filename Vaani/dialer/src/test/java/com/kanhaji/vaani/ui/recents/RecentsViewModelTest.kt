@@ -103,7 +103,7 @@ class RecentsViewModelTest {
             )
         }
         val recRepo = FakeCallRecordingRepository().apply {
-            saveRecording(SavedCallRecording("rec-42", "c5", "9876543210", "Rohan", 112_000L, 150_000L, 38L, "/tmp/x.m4a", 512L))
+            saveRecording(SavedCallRecording("rec-42", "c5", "9876543210", "Rohan", 112_000L, 150_000L, 38L, "/tmp/x.m4a", 512L, callLogId = 5L))
         }
         val vm = RecentsViewModel(repo, FakeCallController(), transcriptRepo, recRepo)
 
@@ -134,7 +134,7 @@ class RecentsViewModelTest {
             )
         }
         val recRepo = FakeCallRecordingRepository().apply {
-            saveRecording(SavedCallRecording("rec-2", "c2", "9876543210", "Rohan", 111_000L, 149_000L, 38L, "/tmp/y.m4a", 1024L))
+            saveRecording(SavedCallRecording("rec-2", "c2", "9876543210", "Rohan", 111_000L, 149_000L, 38L, "/tmp/y.m4a", 1024L, callLogId = 2L))
         }
         val vm = RecentsViewModel(repo, FakeCallController(), transcriptRepo, recRepo)
 

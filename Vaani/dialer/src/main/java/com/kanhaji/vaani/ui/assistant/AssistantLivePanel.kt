@@ -30,7 +30,7 @@ internal fun AssistantLivePanel(
     val ready = state.connection == AssistantConnection.READY
     val status = when (state.connection) {
         AssistantConnection.CONNECTING -> "Connecting…"
-        AssistantConnection.NO_KEY -> "Set up Gemini to start Live"
+        AssistantConnection.NO_KEY -> "Set up Vaani to start Live"
         AssistantConnection.ERROR -> "Connection lost"
         AssistantConnection.IN_CALL -> "Paused during your call"
         AssistantConnection.INACTIVE -> "Session paused"

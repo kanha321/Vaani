@@ -23,10 +23,10 @@ internal class ScheduledCallDryRun(
     private val clientFactory: () -> OkHttpGeminiLiveClient
 ) {
     suspend fun run(draft: ScheduleDraft, onListening: () -> Unit): String = coroutineScope {
-        val key = settings.readApiKey() ?: return@coroutineScope "Add a Gemini API key in Settings."
+        val key = settings.readApiKey() ?: return@coroutineScope "Add a Vaani API key in Settings."
         val config = settings.config.value
         if (config.modelId.contains("translate", ignoreCase = true)) {
-            return@coroutineScope "Choose a conversational Gemini Live model."
+            return@coroutineScope "Choose a conversational Vaani Live model."
         }
         val client = clientFactory()
         val monitor = LocalAudioMonitor()
@@ -37,7 +37,7 @@ internal class ScheduledCallDryRun(
                     config.modelId, config.thinkingLevel, config.voiceName, OutboundPrompt.build(draft), outbound = true
                 ))
             }
-            if (connection !is DialerResult.Success) return@coroutineScope "Could not connect to Gemini Live."
+            if (connection !is DialerResult.Success) return@coroutineScope "Could not connect to Vaani Live."
             monitor.setEnabled(true)
             onListening()
             val capture = launch(start = CoroutineStart.UNDISPATCHED) { microphone.stream(client) }
@@ -63,7 +63,7 @@ internal class ScheduledCallDryRun(
             when {
                 tools.complete -> "Dry run complete."
                 ended == null -> "Dry run reached the time limit."
-                else -> "Gemini Live disconnected."
+                else -> "Vaani Live disconnected."
             }
         } finally {
             monitor.stop()

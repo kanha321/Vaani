@@ -114,7 +114,7 @@ class AutoAnswerCoordinator(
         clearActiveCountdown()
         logger.d(VaaniConstants.TAG_GEMINI, "Auto-answering call=${call.callId} with Gemini")
         audioDiagnostics.detachForHandoff()
-        aiOrchestrator.answerWithGemini(call, autoAnswered = true)
+        aiOrchestrator.answerWithGemini(call, com.kanhaji.vaani.domain.CallActivation.Unanswered)
     }
 
     private fun clearActiveCountdown() {

@@ -42,14 +42,14 @@ class TranscriptReducerTest {
     }
 
     @Test
-    fun buildOpeningGreetingPrompt_withNumberInDisplayName_omitsNumberInBothModes() {
+    fun setup_numberInDisplayName_keepsItOutOfActivationContext() {
         val numberAsName = call.copy(contactName = "Rohan 415-555-0137")
 
-        val manual = TranscriptReducer.buildOpeningGreetingPrompt(numberAsName)
-        val automatic = TranscriptReducer.buildOpeningGreetingPrompt(numberAsName, autoAnswered = true)
-
-        assertThat(manual.filter(Char::isDigit)).isEmpty()
-        assertThat(automatic.filter(Char::isDigit)).isEmpty()
+        for (activation in listOf(CallActivation.Delegated, CallActivation.Unanswered, CallActivation.Handoff)) {
+            val prompt = activation.setup(com.kanhaji.vaani.model.GeminiConfig(), numberAsName).systemInstruction
+            assertThat(prompt).doesNotContain("415-555-0137")
+            assertThat(prompt).contains(activation.reason)
+        }
     }
 
     @Test

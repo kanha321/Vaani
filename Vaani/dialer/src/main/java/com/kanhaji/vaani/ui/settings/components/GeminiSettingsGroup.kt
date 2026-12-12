@@ -38,19 +38,19 @@ fun GeminiSettingsGroup(
     modifier: Modifier = Modifier
 ) {
     SettingsSection(
-        title = "Gemini Live AI",
+        title = "Vaani Live AI",
         icon = Icons.Outlined.SmartToy,
         modifier = modifier
     ) {
         SettingsCardGroup {
             SettingsActionItem(
-                title = "Gemini API Key",
+                title = "Vaani API Key",
                 subtitle = if (config.hasApiKey) "Configured (${config.apiKeyMasked})" else "Not set — tap to add API key",
                 icon = Icons.Outlined.Key,
                 onClick = onEditApiKey
             )
             SettingsDivider()
-            SettingsActionItem(title = "Live Model", subtitle = config.modelId, icon = Icons.Outlined.SmartToy, onClick = onEditModel)
+            SettingsActionItem(title = "Live Model", subtitle = liveModelLabel(config.modelId), icon = Icons.Outlined.SmartToy, onClick = onEditModel)
             ExpandableContent(visible = config.modelId.startsWith("gemini-4")) {
                 Column {
                     SettingsDivider()
@@ -65,7 +65,7 @@ fun GeminiSettingsGroup(
             SettingsSwitchItem(
                 checked = config.autoAnswerEnabled,
                 onToggle = { onToggleAutoAnswer(!config.autoAnswerEnabled) },
-                title = "Auto-Answer with Gemini",
+                title = "Auto-Answer with Vaani",
                 subtitle = if (!config.hasApiKey) "Add an API key above to arm auto-answer" else "Pick up unanswered calls before carrier voicemail",
                 icon = Icons.AutoMirrored.Outlined.PhoneCallback
             )
@@ -92,8 +92,8 @@ fun GeminiSettingsGroup(
             SettingsSwitchItem(
                 checked = config.monitorLocally,
                 onToggle = { onToggleMonitor(!config.monitorLocally) },
-                title = "Hear Gemini Locally",
-                subtitle = "Play Gemini voice on local speaker/earpiece",
+                title = "Hear Vaani Locally",
+                subtitle = "Play Vaani voice on local speaker/earpiece",
                 icon = Icons.AutoMirrored.Outlined.VolumeUp
             )
             SettingsDivider()
@@ -101,9 +101,13 @@ fun GeminiSettingsGroup(
                 checked = config.autoMuteMic,
                 onToggle = { onToggleAutoMute(!config.autoMuteMic) },
                 title = "Mute Physical Mic During AI",
-                subtitle = "Keep background noise out while Gemini talks",
+                subtitle = "Keep background noise out while Vaani talks",
                 icon = Icons.Outlined.MicOff
             )
         }
     }
 }
+
+internal fun liveModelLabel(id: String): String =
+    id.removePrefix("models/").replace("gemini", "Vaani", ignoreCase = true)
+        .split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }

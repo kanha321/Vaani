@@ -37,31 +37,25 @@ class AiCallSessionOrchestrator(
     @Volatile private var endedByGemini: Boolean = false
     private val sessionPersisted = AtomicBoolean(true)
 
-    fun answerWithGemini(call: ActiveCallState, autoAnswered: Boolean = false) = launchSession(call, AiCallStatus.PREPARING) { gen, key, cfg ->
-        val connectJob = scope.async { geminiClient.connect(key, TranscriptReducer.buildSetupConfig(cfg, call)) }
+    internal fun answerWithGemini(call: ActiveCallState, activation: CallActivation = CallActivation.Delegated) = launchSession(call, AiCallStatus.PREPARING) { gen, key, cfg ->
+        val connectJob = CoroutineScope(currentCoroutineContext()).async { geminiClient.connect(key, activation.setup(cfg, call)) }
         callController.answer()
         val live = withTimeoutOrNull(10_000L) {
             callController.callState.first { it == null || it.phase == ActiveCallPhase.ACTIVE || it.phase == ActiveCallPhase.DISCONNECTED }
         }
-        if (live == null || live.phase != ActiveCallPhase.ACTIVE) { connectJob.cancel(); return@launchSession }
+        if (live?.callId != call.callId || live.phase != ActiveCallPhase.ACTIVE) { connectJob.cancel(); return@launchSession }
         currentCall = live
         when (val result = connectJob.await()) {
             is DialerResult.Failure -> setError(gen, call.callId, result.error.toUserMessage())
-            is DialerResult.Success -> runRelay(gen, live, cfg, sendGreeting = true, autoAnswered = autoAnswered)
+            is DialerResult.Success -> runRelay(gen, live, cfg, activation)
         }
     }
 
-    fun startOnActiveCall(call: ActiveCallState, draft: com.kanhaji.vaani.model.scheduling.ScheduleDraft? = null) = launchSession(call, AiCallStatus.CONNECTING) { gen, key, cfg ->
-        val setup = TranscriptReducer.buildSetupConfig(cfg, call)
-        val instructions = draft?.let { com.kanhaji.vaani.domain.scheduling.OutboundPrompt.build(it) }
-        val outboundSetup = if (instructions == null) setup else setup.copy(
-            modelId = setup.modelId.takeUnless { it.contains("translate") } ?: GeminiConfig.DEFAULT_MODEL,
-            systemInstruction = instructions
-        )
-        when (val result = geminiClient.connect(key, outboundSetup)) {
+    internal fun startOnActiveCall(call: ActiveCallState, activation: CallActivation = CallActivation.Handoff) = launchSession(call, AiCallStatus.CONNECTING) { gen, key, cfg ->
+        when (val result = geminiClient.connect(key, activation.setup(cfg, call))) {
             is DialerResult.Failure -> setError(gen, call.callId, result.error.toUserMessage())
-            is DialerResult.Success -> if (draft == null || callController.callState.value?.let { it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE } == true) {
-                runRelay(gen, call, cfg, sendGreeting = draft != null, scheduled = draft != null)
+            is DialerResult.Success -> if (callController.callState.value?.let { it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE } == true) {
+                runRelay(gen, call, cfg, activation)
             } else Unit
         }
     }
@@ -86,7 +80,7 @@ class AiCallSessionOrchestrator(
         val apiKey = settingsRepository.readApiKey()?.trim().orEmpty()
         if (apiKey.isBlank()) {
             sessionGen.incrementAndGet()
-            _state.value = AiCallSessionState(AiCallStatus.ERROR, call.callId, errorMessage = "Add a Gemini API key in Settings first.")
+            _state.value = AiCallSessionState(AiCallStatus.ERROR, call.callId, errorMessage = "Add a Vaani API key in Settings first.")
             return
         }
         val gen = sessionGen.incrementAndGet(); val prevJob = sessionJob; val config = settingsRepository.config.value
@@ -105,9 +99,9 @@ class AiCallSessionOrchestrator(
         }
     }
 
-    private suspend fun runRelay(gen: Long, call: ActiveCallState, cfg: GeminiConfig, sendGreeting: Boolean, autoAnswered: Boolean = false, scheduled: Boolean = false) =
+    private suspend fun runRelay(gen: Long, call: ActiveCallState, cfg: GeminiConfig, activation: CallActivation) =
         relay.runBridgeLoop(
-            scheduled = scheduled, call = call, autoMuteMic = cfg.autoMuteMic, monitorLocally = _state.value.localMonitorEnabled, sendGreeting = sendGreeting, autoAnswered = autoAnswered,
+            activation = activation, call = call, autoMuteMic = cfg.autoMuteMic, monitorLocally = _state.value.localMonitorEnabled,
             isCurrentSession = { sessionGen.get() == gen },
             onStatus = { status -> if (sessionGen.get() == gen) _state.update { it.copy(status = status) } },
             onTranscript = ::appendTranscript,

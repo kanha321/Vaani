@@ -29,10 +29,12 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
     private val autoAnswerCoordinator: AutoAnswerCoordinator by inject()
     private val recorderCoordinator: CallRecorderCoordinator by inject()
     private val scheduledCalls: ScheduledCallObserver by inject()
+    private val outcomes: CallOutcomeObserver by inject()
     private val audioMapper = InCallAudioMapper()
     private lateinit var coordinator: InCallSessionCoordinator
     private val callCallback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
+            outcomes.update(call)
             coordinator.recordConnectTimeIfActive(call)
             coordinator.syncStateAndForeground()
         }
@@ -82,6 +84,7 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
             return
         }
         call.registerCallback(callCallback)
+        outcomes.update(call)
         coordinator.recordConnectTimeIfActive(call)
         coordinator.syncStateAndForeground()
         scheduledCalls.onDetails(call.details)
@@ -90,6 +93,7 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        outcomes.removed(call)
         call.unregisterCallback(callCallback)
         coordinator.clearCall(call)
         coordinator.syncStateAndForeground()

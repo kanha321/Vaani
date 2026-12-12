@@ -8,6 +8,14 @@ import org.junit.Test
 
 class CallLogFilterTest {
 
+    @Test fun groupByNumber_repeatedAttemptsAndPrivateCalls_keepCountsAndSeparatePrivateRows() {
+        fun attempt(id: Long, key: String) = CallLogEntry(id, number = key, direction = CallDirection.OUTGOING, timestampMs = id, durationSeconds = 0)
+        val cards = CallLogFilter.groupByNumber(listOf(attempt(5, "+441234567890"), attempt(4, ""),
+            attempt(3, "+441234567890"), attempt(2, ""), attempt(1, "+331234567890")))
+        assertThat(cards.map { it.count }).containsExactly(2, 1, 1, 1).inOrder()
+        assertThat(cards.first().rowIds).containsExactly(5L)
+    }
+
     @Test
     fun collapseDuplicateEntries_withDuplicateOemRows_mergesIntoSingleEntry() {
         // Arrange

@@ -64,7 +64,7 @@ fun InCallControls(
             ) {
                 Icon(Icons.Outlined.SmartToy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (aiPreparing) "Preparing Gemini..." else "Answer with Gemini")
+                Text(if (aiPreparing) "Preparing Vaani..." else "Answer with Vaani")
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),

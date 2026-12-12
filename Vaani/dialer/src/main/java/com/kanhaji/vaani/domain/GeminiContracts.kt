@@ -78,7 +78,7 @@ interface GeminiLiveClient {
     val events: Flow<GeminiServerEvent>
     suspend fun connect(apiKey: String, setup: GeminiSetupConfig): DialerResult<Unit>
     suspend fun sendAudio16k(pcm16k: ByteArray)
-    suspend fun sendScheduledOpening(prompt: String) = sendClientGreeting(prompt)
+    suspend fun sendCallOpening(prompt: String) = sendClientGreeting(prompt)
     suspend fun sendClientGreeting(prompt: String)
     suspend fun sendToolResponse(id: String, name: String, result: String)
     suspend fun disconnect()

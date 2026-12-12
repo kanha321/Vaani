@@ -19,7 +19,7 @@ Complete record of build-time, runtime, optional, and hardware/system dependenci
 - **Scheduled call permissions:** `SCHEDULE_EXACT_ALARM` for user-approved reminders, `RECEIVE_BOOT_COMPLETED` for alarm reconciliation, and runtime `RECORD_AUDIO` for a foreground Gemini rehearsal.
 - **Personal Vaani Assistant voice input (vDialer):** Requires an Android on-device speech recognition service and an installed language model for speech input. On Android 13 and later, Vaani checks installed variants of the preferred language and can request a missing offline model. Uses the existing microphone permission and a package visibility query for Android speech recognition. Typed input works without a recognizer.
 
-- **Contact resolution (vDialer):** Uses Android ICU transliteration, provider-normalized phone numbers, on-device recognition bias strings on Android 13+, and Room schema v2 for local aliases and resolution history. Phonetic normalization and word-level edit-distance scoring with adjacent transpositions use pure Kotlin. Existing contact and call-history permissions supply names and local ordering.
+- **Contact resolution (vDialer):** Uses Android ICU transliteration, provider-normalized phone numbers, on-device recognition bias strings on Android 13+, and Room schema v3 for local aliases and resolution history. Phonetic normalization and word-level edit-distance scoring with adjacent transpositions use pure Kotlin. Existing contact and call-history permissions supply names and local ordering.
 
 Core libraries aligned with `singularity` and `core-framework` (no Hilt / annotation-processing DI):
 - **Shared Core Framework (`includeBuild("../../core-framework")`):** `com.github.kanha321:core-framework`, `com.github.kanha321:feature-settings` (provides `core:common`, `core:storage` / KSafe, `core:theme`, `core:designsystem`, `core:shell`, `core:navigation` / Navigation 3, `core:ui-components`, `core:update`, and `SettingsScreen`)
@@ -62,3 +62,5 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 ### Target Device Hardware & Privilege Notes (`marblein`)
 - **SoC / Platform:** Qualcomm `taro` (`ukee` SKU), PAL + AGM + ADSP audio stack (`Incall_Music` on `PCM114`).
 - **Root (`KernelSU` `u:r:ksu:s0`):** Required by `uplink-cli/` binaries (`/data/adb/ksu/bin/uplink_play` and `/data/adb/ksu/bin/vaani_audio_bridge`) because Enforcing SELinux restricts `hal_audio_hwservice` (`vendor.qti.hardware.pal::IPAL`) to `hal_audio_client` domains. The base dialer UI itself runs as a standard unprivileged default-dialer app.
+
+- vDialer uses Room schema v3 for call observations, the paged call history index, and recording metadata. A non-exported AndroidX FileProvider serves app-private audio; external recordings retain their Storage Access Framework document URIs.

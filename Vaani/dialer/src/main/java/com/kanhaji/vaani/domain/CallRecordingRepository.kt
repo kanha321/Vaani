@@ -15,19 +15,12 @@ interface CallAudioFileWriter {
     fun finish(keepFile: Boolean): Boolean
 }
 
-interface CallRecordingStorageBridge {
-    fun finalizeFile(localFile: File, recording: SavedCallRecording): SavedCallRecording
-    fun exists(filePath: String): Boolean
-    fun delete(filePath: String)
-
-    object LocalOnly : CallRecordingStorageBridge {
-        override fun finalizeFile(localFile: File, recording: SavedCallRecording): SavedCallRecording = recording
-        override fun exists(filePath: String): Boolean = File(filePath).exists()
-        override fun delete(filePath: String) { runCatching { File(filePath).delete() } }
-    }
-}
-
 interface CallRecordingRepository {
+    val error: Flow<String?> get() = flowOf(null)
+    val count: Flow<Int> get() = kotlinx.coroutines.flow.combine(recordings, flowOf(Unit)) { rows, _ -> rows.size }
+    fun page(limit: Int): Flow<List<SavedCallRecording>> = kotlinx.coroutines.flow.combine(recordings, flowOf(limit)) { rows, size -> rows.take(size) }
+    suspend fun position(id: String): Int = recordings.value.indexOfFirst { it.id == id } + 1
+    fun attachments(ids: List<Long>): Flow<List<SavedCallRecording>> = kotlinx.coroutines.flow.combine(recordings, flowOf(ids)) { rows, keys -> rows.filter { it.callLogId in keys } }
     val isLoading: Flow<Boolean> get() = flowOf(false)
     val recordings: StateFlow<List<SavedCallRecording>>
     fun createOutputFile(sessionId: String): File

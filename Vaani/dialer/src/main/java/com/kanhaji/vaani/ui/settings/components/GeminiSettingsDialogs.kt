@@ -25,7 +25,7 @@ fun GeminiSettingsDialogs(
     if (state.showApiKeyDialog) {
         var keyDraft by remember { mutableStateOf("") }
         FormInputDialog(
-            title = "Gemini API Key",
+            title = "Vaani API Key",
             onSave = { viewModel.saveApiKey(keyDraft) },
             onDismiss = { viewModel.showApiKeyDialog(false) },
             primaryButtonText = "Save"
@@ -58,11 +58,11 @@ fun GeminiSettingsDialogs(
             options = GeminiConfig.PRESET_MODELS.map { model ->
                 DialogOptionItem(
                     value = model,
-                    title = model,
+                    title = liveModelLabel(model),
                     description = when (model) {
                         "gemini-4-live" -> "Current flagship (Recommended)"
                         "gemini-4-live-translate" -> "Real-time voice translation"
-                        else -> "Gemini 3.8 Live alternative"
+                        else -> "Vaani 3.8 Live alternative"
                     }
                 )
             },
@@ -90,7 +90,7 @@ fun GeminiSettingsDialogs(
 
     if (state.showVoiceDialog) {
         SingleChoiceDialog(
-            title = "Gemini Voice",
+            title = "Vaani Voice",
             options = GeminiConfig.PRESET_VOICES.map { voice ->
                 DialogOptionItem(value = voice, title = voice)
             },
@@ -98,21 +98,6 @@ fun GeminiSettingsDialogs(
             onSelect = viewModel::selectVoice,
             onDismiss = { viewModel.showVoiceDialog(false) }
         )
-    }
-
-    if (state.showPromptDialog) {
-        var promptDraft by remember(state.config.systemPrompt) { mutableStateOf(state.config.systemPrompt) }
-        FormInputDialog(
-            title = "Assistant Instructions",
-            onSave = { viewModel.savePrompt(promptDraft) },
-            onDismiss = { viewModel.showPromptDialog(false) }
-        ) {
-            FormInputField(
-                value = promptDraft,
-                onValueChange = { promptDraft = it },
-                label = "System Instruction"
-            )
-        }
     }
 
     AutoAnswerSettingsDialogs(state = state, viewModel = viewModel)

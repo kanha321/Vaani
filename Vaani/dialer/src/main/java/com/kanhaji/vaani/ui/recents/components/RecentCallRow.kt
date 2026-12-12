@@ -28,9 +28,13 @@ import com.kanhaji.vaani.ui.components.VaaniOutlinedCard
 import com.kanhaji.vaani.ui.recents.RecentNumberActions
 import com.kanhaji.vaani.ui.recordings.RecordingPlaybackState
 
+internal val CallLogEntry.expansionKey get() = numberKey.ifBlank { "row:$id" }
+
 @Composable
-fun RecentCallRow(
+internal fun RecentCallRow(
     entry: CallLogEntry,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onDial: () -> Unit,
     recording: SavedCallRecording? = null,
     playback: RecordingPlaybackState = RecordingPlaybackState(),
@@ -41,9 +45,8 @@ fun RecentCallRow(
     modifier: Modifier = Modifier,
     onSelectNumber: (() -> Unit)? = null
 ) {
-    var showActions by rememberSaveable(entry.id) { mutableStateOf(false) }
-    val hasExtras = recording != null || transcript != null
-    var cardExpanded by rememberSaveable(entry.id) { mutableStateOf(false) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var transcriptExpanded by rememberSaveable(entry.id, recording == null) { mutableStateOf(recording == null) }
     val isPlayingRec = recording != null && playback.activeId == recording.id && playback.isPlaying
     val title = entry.displayName?.takeIf { it.isNotBlank() } ?: entry.number.ifBlank { "Unknown" }
@@ -57,21 +60,27 @@ fun RecentCallRow(
     val tint = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     val timeText = DateUtils.getRelativeTimeSpanString(entry.timestampMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
     val meta = buildString {
-        append(timeText)
-        if (entry.durationSeconds > 0L) append(" · ${PhoneNumberUtils.formatCallDuration(entry.durationSeconds)}")
-        if (entry.simSlot >= 0) append(" · SIM ${entry.simSlot + 1}")
+        if (entry.direction == CallDirection.OUTGOING || entry.direction == CallDirection.INCOMING) append(entry.direction.name.lowercase().replaceFirstChar(Char::uppercase)).append(" · ")
+        append(entry.outcome)
+        append(" · ").append(timeText)
     }
 
     VaaniOutlinedCard(
-        onClick = if (hasExtras) { { cardExpanded = !cardExpanded } } else onSelectNumber,
-        onLongClick = if (entry.number.isNotBlank()) { { showActions = true } } else onSelectNumber,
-        onLongClickLabel = "More call actions",
-        highlighted = (hasExtras && cardExpanded) || isPlayingRec,
+        onClick = onToggle,
+        onLongClick = if (entry.number.isNotBlank()) { {
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(entry.number))
+            if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Number copied", android.widget.Toast.LENGTH_SHORT).show()
+        } } else null,
+        onLongClickLabel = "Copy phone number",
+        highlighted = expanded || isPlayingRec,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             RecentNumberCardHeader(
                 title = title,
+                count = entry.count,
+                expanded = expanded,
+                leading = { RecentCallerAvatar(entry.photoUri, entry.displayName, icon, tint) },
                 number = entry.number,
                 icon = icon,
                 iconDescription = entry.direction.name,
@@ -82,15 +91,23 @@ fun RecentCallRow(
                 recordingAvailable = recording != null,
                 transcriptAvailable = transcript != null
             )
-            RecentNumberActions(entry.number, showActions) { showActions = false }
-            ExpandableContent(visible = hasExtras && cardExpanded) {
+            ExpandableContent(visible = expanded) {
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val details = listOfNotNull(entry.number.takeIf { it.isNotBlank() }, entry.numberLabel,
+                        "SIM ${entry.simSlot + 1}".takeIf { entry.simSlot >= 0 },
+                        PhoneNumberUtils.formatCallDuration(entry.durationSeconds).takeIf { entry.durationSeconds > 0 })
+                    if (details.isNotEmpty()) androidx.compose.material3.Text(details.joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium)
+                    if (onSelectNumber != null && entry.number.isNotBlank()) {
+                        androidx.compose.material3.TextButton(onClick = onSelectNumber) { androidx.compose.material3.Text("Use in keypad") }
+                    }
                     if (recording != null) {
                         InlineCallRecordingStrip(recording, playback, onTogglePlayRecording, onOpenRecording)
                     }
                     if (transcript != null) {
                         InlineCallTranscriptCard(transcript, transcriptExpanded, { transcriptExpanded = !transcriptExpanded }, onOpenTranscript)
                     }
+                    if (entry.number.isNotBlank()) RecentNumberActions(entry)
                 }
             }
         }

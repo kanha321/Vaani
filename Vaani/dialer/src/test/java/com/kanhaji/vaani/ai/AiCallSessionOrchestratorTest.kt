@@ -47,14 +47,64 @@ class AiCallSessionOrchestratorTest {
             active.number, 1, 0, 1000, "UTC", "Ask when the parcel arrives", "The parcel is blue",
             "Finish when a date is given", "", 1, false
         )
-        ai.startOnActiveCall(active, draft)
+        ai.startOnActiveCall(active, com.kanhaji.vaani.domain.CallActivation.Scheduled(draft))
+        advanceTimeBy(3001)
         val prompt = client.connectCalls.single().second.systemInstruction
         assertThat(prompt).contains(draft.goal)
         assertThat(prompt).contains(draft.allowedInfo)
         assertThat(prompt).contains(draft.endCondition)
         assertThat(prompt).doesNotContain(active.number)
+        assertThat(prompt).contains("previously arranged")
         assertThat(client.sentGreetings.single()).contains("saved task")
+        client.emitEvent(GeminiServerEvent.SetupComplete)
+        advanceTimeBy(3001)
+        assertThat(client.sentGreetings).hasSize(1)
         ai.stopSession()
+    }
+
+    @Test fun startOnActiveCall_immediateTaskAfterHello_keepsOriginAndWaitsForPause() = runTest {
+        val call = ringingCall().copy(phase = ActiveCallPhase.ACTIVE)
+        val controller = FakeCallController().apply { setActiveCall(call) }
+        val bridge = FakeCallAudioBridge()
+        val client = FakeGeminiLiveClient()
+        val ai = createOrchestrator(controller, bridge = bridge, client = client)
+        val draft = com.kanhaji.vaani.model.scheduling.ScheduleDraft(
+            call.number, 1, 0, 1000, "UTC", "Ask about the parcel", "", "", "", 1, false)
+        ai.startOnActiveCall(call, com.kanhaji.vaani.domain.CallActivation.Immediate(draft))
+        val setup = client.connectCalls.single().second.systemInstruction
+        assertThat(setup).contains("call now")
+        assertThat(setup).contains(draft.goal)
+        assertThat(setup).doesNotContain("previously arranged")
+        advanceTimeBy(2900)
+        bridge.emitRx16k(byteArrayOf(0, 16, 0, 16))
+        advanceTimeBy(399)
+        assertThat(client.sentGreetings).isEmpty()
+        advanceTimeBy(2)
+        assertThat(client.sentGreetings).hasSize(1)
+        advanceTimeBy(3000)
+        assertThat(client.sentGreetings).hasSize(1)
+        ai.stopSession()
+    }
+
+    @Test fun startOnActiveCall_handoffLosesTurn_doesNotSendOpening() = runTest {
+        val call = ringingCall().copy(phase = ActiveCallPhase.ACTIVE)
+        for (reason in listOf("model spoke", "user took over", "second call", "disconnect", "interruption")) {
+            val controller = FakeCallController().apply { setActiveCall(call) }
+            val client = FakeGeminiLiveClient()
+            val ai = createOrchestrator(controller, client = client)
+            ai.startOnActiveCall(call)
+            assertThat(client.connectCalls.single().second.systemInstruction).contains("ongoing conversation")
+            when (reason) {
+                "model spoke" -> client.emitEvent(GeminiServerEvent.AudioChunk24k(byteArrayOf(1, 0)))
+                "user took over" -> ai.stopSession()
+                "second call" -> controller.setActiveCall(call.copy(callId = "other"))
+                "disconnect" -> controller.setActiveCall(null)
+                "interruption" -> client.emitEvent(GeminiServerEvent.Interrupted)
+            }
+            advanceTimeBy(3001)
+            assertThat(client.sentGreetings).isEmpty()
+            ai.stopSession()
+        }
     }
 
     private fun createOrchestrator(
@@ -110,7 +160,7 @@ class AiCallSessionOrchestratorTest {
         assertThat(bridge.startCount).isEqualTo(1)
         assertThat(controller.setMutedCalls).containsExactly(true)
         assertThat(client.sentGreetings).hasSize(1)
-        assertThat(client.sentGreetings.single()).contains("Rohan")
+        assertThat(client.connectCalls.single().second.systemInstruction).contains("Rohan")
 
         orchestrator.stopSession()
     }

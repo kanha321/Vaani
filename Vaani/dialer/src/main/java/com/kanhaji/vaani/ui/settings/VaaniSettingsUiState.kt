@@ -8,7 +8,6 @@ data class VaaniSettingsUiState(
     val showModelDialog: Boolean = false,
     val showThinkingDialog: Boolean = false,
     val showVoiceDialog: Boolean = false,
-    val showPromptDialog: Boolean = false,
     val showAutoAnswerDelayDialog: Boolean = false,
     val showAutoAnswerScopeDialog: Boolean = false
 )

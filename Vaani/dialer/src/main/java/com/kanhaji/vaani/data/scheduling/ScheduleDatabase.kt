@@ -1,6 +1,7 @@
 package com.kanhaji.vaani.data.scheduling
 
 import com.kanhaji.vaani.data.assistant.*
+import com.kanhaji.vaani.data.*
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -59,8 +60,10 @@ internal interface ScheduleDao {
     suspend fun insertEvent(row: ScheduleEventRow)
 }
 
-@Database(entities = [ScheduleRow::class, ScheduleEventRow::class, ContactAlias::class, ResolutionRecord::class], autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2)], version = 2, exportSchema = true)
+@Database(entities = [ScheduleRow::class, ScheduleEventRow::class, ContactAlias::class, ResolutionRecord::class, CallObservation::class, RecordingRow::class, CatalogImport::class, HistoryEntry::class], autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3)], version = 3, exportSchema = true)
 internal abstract class ScheduleDatabase : RoomDatabase() {
+    abstract fun callIndex(): CallHistoryIndex
+    abstract fun history(): HistoryDao
     abstract fun resolution(): ResolutionDao
     abstract fun schedules(): ScheduleDao
 

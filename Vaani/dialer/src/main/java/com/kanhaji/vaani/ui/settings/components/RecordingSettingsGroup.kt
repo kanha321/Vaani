@@ -37,7 +37,7 @@ fun RecordingSettingsGroup(
     val context = LocalContext.current
     val folderPicker = rememberLauncherForActivityResult(OpenPersistentDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        if (SafRecordingStorage.takeFolderPermission(context, uri, config.recordingDirUri)) {
+        if (SafRecordingStorage.takeFolderPermission(context, uri)) {
             onSelectRecordingDir(uri.toString())
         } else {
             Toast.makeText(context, "Could not persist access for this folder", Toast.LENGTH_SHORT).show()
@@ -54,7 +54,7 @@ fun RecordingSettingsGroup(
                 checked = config.autoRecordCalls,
                 onToggle = { onToggleAutoRecord(!config.autoRecordCalls) },
                 title = "Auto-Record All Calls",
-                subtitle = "Save .m4a recordings of both human and Gemini calls",
+                subtitle = "Save .m4a recordings of both human and Vaani calls",
                 icon = Icons.Outlined.RadioButtonChecked
             )
             SettingsDivider()
@@ -88,7 +88,6 @@ fun RecordingSettingsGroup(
                         subtitle = "Save new recordings inside Vaani's private folder",
                         icon = Icons.Outlined.RestartAlt,
                         onClick = {
-                            SafRecordingStorage.releaseFolderPermission(context, activeUri)
                             onSelectRecordingDir(null)
                         }
                     )

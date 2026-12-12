@@ -40,7 +40,9 @@ fun RecordingsScreen(
     initialRecordingId: String? = null,
     viewModel: RecordingsViewModel = koinViewModel()
 ) {
+    val error by viewModel.error.collectAsStateWithLifecycle(null)
     val loading by viewModel.isLoading.collectAsStateWithLifecycle(true)
+    val hasMore by viewModel.hasMore.collectAsStateWithLifecycle(false)
     val clearing by viewModel.isClearing.collectAsStateWithLifecycle()
     val recordings by viewModel.recordings.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
@@ -50,6 +52,14 @@ fun RecordingsScreen(
     var restoreScrollId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
 
+    LaunchedEffect(initialRecordingId) { initialRecordingId?.let { viewModel.reveal(it) } }
+    var openedTarget by androidx.compose.runtime.saveable.rememberSaveable(initialRecordingId) { mutableStateOf(false) }
+    LaunchedEffect(recordings.size, initialRecordingId) {
+        if (initialRecordingId != null && !openedTarget) {
+            val index = recordings.indexOfFirst { it.id == initialRecordingId }
+            if (index >= 0) { listState.scrollToItem(index); openedTarget = true }
+        }
+    }
     LaunchedEffect(recordings, restoreScrollId) {
         val id = restoreScrollId ?: return@LaunchedEffect
         val idx = recordings.indexOfFirst { it.id == id }
@@ -73,6 +83,8 @@ fun RecordingsScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             if (loading || clearing) {
                 VaaniLoading(if (clearing) "Clearing recordings" else "Loading recordings", Modifier.padding(innerPadding))
+            } else if (error != null) {
+                Text(error.orEmpty(), modifier = Modifier.padding(innerPadding).padding(16.dp))
             } else if (recordings.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -113,6 +125,9 @@ fun RecordingsScreen(
                             },
                             modifier = Modifier.animatedListItem(this)
                         )
+                    }
+                    if (hasMore) item {
+                        TextButton(viewModel::loadMore) { Text("Show older recordings") }
                     }
                 }
             }

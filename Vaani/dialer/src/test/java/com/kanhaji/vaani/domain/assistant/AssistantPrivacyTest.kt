@@ -22,4 +22,17 @@ class AssistantPrivacyTest {
         val input = "Call Maya tomorrow from 10:30 am to 11 am"
         assertThat(AssistantPrivacy.redact(input)).isEqualTo(input)
     }
+
+    @Test
+    fun maskPhoneNumbersForDisplay_formattedNumber_replacesPrefixDigitsWithDots() {
+        val input = "Call +91 (98765) 43210"
+        assertThat(AssistantPrivacy.maskPhoneNumbersForDisplay(input))
+            .isEqualTo("Call +.. (.....) .3210")
+    }
+
+    @Test
+    fun maskPhoneNumbersForDisplay_timeWithColon_preservesTime() {
+        val input = "Call me at 10:30"
+        assertThat(AssistantPrivacy.maskPhoneNumbersForDisplay(input)).isEqualTo(input)
+    }
 }

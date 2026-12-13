@@ -15,10 +15,11 @@ import okio.ByteString
 
 internal class GeminiSocketListener(
     private val setup: GeminiSetupConfig,
+    private val attempt: Int,
     private val deferred: CompletableDeferred<DialerResult<Unit>>,
-    private val replaceExisting: Boolean,
     private val logger: GeminiLogger,
-    private val onActivated: (WebSocket, Boolean) -> Unit,
+    private val onReady: (WebSocket) -> Boolean,
+    private val isActiveSocket: (WebSocket) -> Boolean,
     private val onResumptionHandle: (String) -> Unit,
     private val onGoAway: () -> Unit,
     private val onEvent: (GeminiServerEvent) -> Unit,
@@ -27,54 +28,59 @@ internal class GeminiSocketListener(
 ) : WebSocketListener() {
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
-        onActivated(webSocket, replaceExisting)
         val payload = GeminiProtocol.buildSetupJson(setup)
-        logger.d(VaaniConstants.TAG_GEMINI, "WS open -> setup: $payload")
+        logger.d(VaaniConstants.TAG_GEMINI, "socket=$attempt opened resumeHandlePresent=${setup.resumptionHandle != null} referencesEnabled=${setup.referenceLibrary}")
         if (!webSocket.send(payload)) {
-            logger.w(VaaniConstants.TAG_GEMINI, "Failed to enqueue setup frame")
+            logger.w(VaaniConstants.TAG_GEMINI, "socket=$attempt setupEnqueueFailed")
             deferred.complete(DialerResult.Failure(DialerError.PlatformFailure("Failed to send setup")))
         }
     }
 
-    override fun onMessage(webSocket: WebSocket, text: String) = dispatchJson(text)
+    override fun onMessage(webSocket: WebSocket, text: String) = dispatchJson(webSocket, text)
 
-    override fun onMessage(webSocket: WebSocket, bytes: ByteString) = dispatchJson(bytes.utf8())
+    override fun onMessage(webSocket: WebSocket, bytes: ByteString) = dispatchJson(webSocket, bytes.utf8())
 
-    private fun dispatchJson(raw: String) {
+    private fun dispatchJson(webSocket: WebSocket, raw: String) {
         val parsed = GeminiProtocol.parseServerEvents(raw)
         if (parsed.isEmpty() && !GeminiProtocol.isIgnorableAck(raw)) {
-            logger.w(VaaniConstants.TAG_GEMINI, "Unparsed WS frame: $raw")
+            logger.w(VaaniConstants.TAG_GEMINI, "socket=$attempt unparsedFrame bytes=${raw.length}")
         }
         for (event in parsed) {
+            if (event != GeminiServerEvent.SetupComplete && event !is GeminiServerEvent.ServerError && !isActiveSocket(webSocket)) continue
             when (event) {
                 is GeminiServerEvent.SetupComplete -> {
-                    logger.d(VaaniConstants.TAG_GEMINI, "WS setupComplete")
+                    if (!onReady(webSocket)) {
+                        deferred.complete(DialerResult.Failure(DialerError.PlatformFailure("Connection superseded")))
+                        webSocket.close(1000, "Superseded")
+                        return
+                    }
+                    logger.d(VaaniConstants.TAG_GEMINI, "socket=$attempt setupComplete")
                     deferred.complete(DialerResult.Success(Unit))
                 }
                 is GeminiServerEvent.SessionResumptionUpdate -> onResumptionHandle(event.handle)
                 is GeminiServerEvent.ServerError -> {
-                    logger.w(VaaniConstants.TAG_GEMINI, "WS serverError: $raw")
+                    logger.w(VaaniConstants.TAG_GEMINI, "socket=$attempt serverError")
                     deferred.complete(DialerResult.Failure(DialerError.PlatformFailure(event.message)))
                 }
                 is GeminiServerEvent.GoAway -> {
-                    logger.d(VaaniConstants.TAG_GEMINI, "WS goAway timeLeft=${event.timeLeft}")
+                    logger.d(VaaniConstants.TAG_GEMINI, "socket=$attempt goAway")
                     onGoAway()
                 }
                 else -> Unit
             }
-            onEvent(event)
+            if (isActiveSocket(webSocket)) onEvent(event)
         }
     }
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-        if (!isManualClose()) logger.w(VaaniConstants.TAG_GEMINI, "WS closing code=$code reason=$reason")
+        if (!isManualClose()) logger.w(VaaniConstants.TAG_GEMINI, "socket=$attempt closing code=$code")
         webSocket.close(1000, null)
     }
 
     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
         val message = reason.ifBlank { "WS closed ($code)" }
-        if (isManualClose()) logger.d(VaaniConstants.TAG_GEMINI, "WS closed cleanly ($code)")
-        else logger.w(VaaniConstants.TAG_GEMINI, "WS closed code=$code reason=$reason")
+        if (isManualClose()) logger.d(VaaniConstants.TAG_GEMINI, "socket=$attempt closed code=$code manual=true")
+        else logger.w(VaaniConstants.TAG_GEMINI, "socket=$attempt closed code=$code manual=false")
         deferred.complete(DialerResult.Failure(DialerError.PlatformFailure(message)))
         onSocketEnded(webSocket, message)
     }
@@ -90,7 +96,7 @@ internal class GeminiSocketListener(
             val detail = bodySnippet?.takeIf { b -> b.isNotBlank() } ?: it.message
             "HTTP ${it.code}: $detail"
         } ?: (t.message ?: "WebSocket error")
-        logger.w(VaaniConstants.TAG_GEMINI, "WS failure: $message", t)
+        logger.w(VaaniConstants.TAG_GEMINI, "socket=$attempt failure type=${t.javaClass.simpleName} httpCode=${response?.code}")
         deferred.complete(DialerResult.Failure(DialerError.PlatformFailure(message)))
         onSocketEnded(webSocket, message)
     }

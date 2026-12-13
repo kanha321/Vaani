@@ -37,9 +37,9 @@ object TranscriptReducer {
         val callerLabel = callerNameForGemini(call) ?: "Unknown caller"
         val digits = PhoneNumberUtils.extractDigits(call.number)
         return buildString {
-            append(basePrompt.trim())
+            append(ConversationPersona.cellular(basePrompt.trim()))
             append("\nCaller on the line: ")
-            append(callerLabel)
+            append(com.kanhaji.vaani.domain.assistant.AssistantPrivacy.redact(callerLabel))
             if (digits.length > VISIBLE_PHONE_DIGITS) {
                 append(" (phone number ends in ")
                 append(digits.takeLast(VISIBLE_PHONE_DIGITS))

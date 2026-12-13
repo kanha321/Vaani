@@ -115,6 +115,7 @@ internal fun ScheduledCallsScreen(scheduleId: Long?, viewModel: ScheduledCallsVi
         viewModel = viewModel,
         onBack = rootBack,
         onCreate = createSchedule,
+        onPractice = { navigator.navigate(PracticeCallScreen) },
         onEdit = editSchedule,
         onAllowExactAlarms = allowAlarms,
         onAllowNotifications = allowNotifications

@@ -26,7 +26,9 @@ fun InCallCallerHeader(
     elapsedSeconds: Long,
     modifier: Modifier = Modifier
 ) {
-    val title = call.contactName?.takeIf { it.isNotBlank() } ?: call.number.ifBlank { "Unknown" }
+    val title = PhoneNumberUtils.maskPhoneNumber(
+        call.contactName?.takeIf { it.isNotBlank() } ?: call.number.ifBlank { "Unknown" }
+    )
     val initial = title.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val statusText = when (call.phase) {
         ActiveCallPhase.SELECT_SIM -> "Choose SIM"
@@ -62,7 +64,7 @@ fun InCallCallerHeader(
         if (!call.contactName.isNullOrBlank() && call.number.isNotBlank()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = call.number,
+                text = PhoneNumberUtils.maskPhoneNumber(call.number),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

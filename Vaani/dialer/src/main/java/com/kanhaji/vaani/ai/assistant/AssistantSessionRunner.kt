@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 
 internal suspend fun AssistantLiveSession.runSession(
     clock: Clock,
+    references: com.kanhaji.vaani.domain.library.SessionReferences,
     refresh: suspend () -> Unit,
     ready: () -> Unit,
     disconnected: () -> Unit,
@@ -14,7 +15,7 @@ internal suspend fun AssistantLiveSession.runSession(
     try {
         launch(start = CoroutineStart.UNDISPATCHED) { events.collect { handle(it, this) } }
         launch { refresh() }
-        if (connect(clock)) {
+        if (connect(clock, references)) {
             enablePlayback()
             ready()
             awaitCancellation()

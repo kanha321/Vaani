@@ -2,6 +2,8 @@ package com.kanhaji.vaani.data.scheduling
 
 import com.kanhaji.vaani.data.assistant.*
 import com.kanhaji.vaani.data.*
+import com.kanhaji.vaani.data.library.ReferenceRow
+import com.kanhaji.vaani.data.library.ReferenceLibraryDao
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Embedded
@@ -60,8 +62,9 @@ internal interface ScheduleDao {
     suspend fun insertEvent(row: ScheduleEventRow)
 }
 
-@Database(entities = [ScheduleRow::class, ScheduleEventRow::class, ContactAlias::class, ResolutionRecord::class, CallObservation::class, RecordingRow::class, CatalogImport::class, HistoryEntry::class], autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3)], version = 3, exportSchema = true)
+@Database(entities = [ScheduleRow::class, ScheduleEventRow::class, ContactAlias::class, ResolutionRecord::class, CallObservation::class, RecordingRow::class, CatalogImport::class, HistoryEntry::class, ReferenceRow::class], autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3), androidx.room.AutoMigration(from = 3, to = 4), androidx.room.AutoMigration(from = 4, to = 5), androidx.room.AutoMigration(from = 5, to = 6)], version = 6, exportSchema = true)
 internal abstract class ScheduleDatabase : RoomDatabase() {
+    abstract fun references(): ReferenceLibraryDao
     abstract fun callIndex(): CallHistoryIndex
     abstract fun history(): HistoryDao
     abstract fun resolution(): ResolutionDao

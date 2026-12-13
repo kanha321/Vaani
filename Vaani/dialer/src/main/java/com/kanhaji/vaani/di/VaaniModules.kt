@@ -69,7 +69,11 @@ val vaaniAiModule = module {
     single<GeminiLiveClient> { OkHttpGeminiLiveClient(get(), get(), logger = get()) }
     single<LocalMonitor> { LocalAudioMonitor() }
     single { CallRecorderCoordinator(get(), get(), get(), get(), logger = get()) }
-    single { AiCallSessionOrchestrator(get(), get(), get(), get(), get(), get(), logger = get(), transcriptRepository = get(), recorderCoordinator = get()) }
+    single {
+        val library = get<com.kanhaji.vaani.data.library.ReferenceLibraryStore>()
+        AiCallSessionOrchestrator(get(), get(), get(), get(), get(), get(), logger = get(),
+            transcriptRepository = get(), recorderCoordinator = get(), callReferences = library::forCalls)
+    }
     single { AudioDiagnosticsController(get(), get(), get(), logger = get()) }
     single { AutoAnswerCoordinator(get(), get(), get(), get(), logger = get()) }
 }

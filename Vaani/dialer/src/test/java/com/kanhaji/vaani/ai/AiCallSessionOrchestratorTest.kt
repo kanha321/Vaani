@@ -55,14 +55,14 @@ class AiCallSessionOrchestratorTest {
         assertThat(prompt).contains(draft.endCondition)
         assertThat(prompt).doesNotContain(active.number)
         assertThat(prompt).contains("previously arranged")
-        assertThat(client.sentGreetings.single()).contains("saved task")
+        assertThat(client.sentGreetings.single()).startsWith("Private call cue:")
         client.emitEvent(GeminiServerEvent.SetupComplete)
         advanceTimeBy(3001)
         assertThat(client.sentGreetings).hasSize(1)
         ai.stopSession()
     }
 
-    @Test fun startOnActiveCall_immediateTaskAfterHello_keepsOriginAndWaitsForPause() = runTest {
+    @Test fun startOnActiveCall_immediateTaskAfterHello_skipsSyntheticOpening() = runTest {
         val call = ringingCall().copy(phase = ActiveCallPhase.ACTIVE)
         val controller = FakeCallController().apply { setActiveCall(call) }
         val bridge = FakeCallAudioBridge()
@@ -77,12 +77,8 @@ class AiCallSessionOrchestratorTest {
         assertThat(setup).doesNotContain("previously arranged")
         advanceTimeBy(2900)
         bridge.emitRx16k(byteArrayOf(0, 16, 0, 16))
-        advanceTimeBy(399)
+        advanceTimeBy(3500)
         assertThat(client.sentGreetings).isEmpty()
-        advanceTimeBy(2)
-        assertThat(client.sentGreetings).hasSize(1)
-        advanceTimeBy(3000)
-        assertThat(client.sentGreetings).hasSize(1)
         ai.stopSession()
     }
 

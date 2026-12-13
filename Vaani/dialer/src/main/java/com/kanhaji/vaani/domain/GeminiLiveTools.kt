@@ -2,6 +2,7 @@ package com.kanhaji.vaani.domain
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -15,9 +16,10 @@ import kotlinx.serialization.json.putJsonObject
 internal object GeminiLiveTools {
     const val TOOL_END_CALL = "end_call"
 
-    fun buildToolsSetupArray(): JsonArray = buildJsonArray {
+    fun buildToolsSetupArray(includeHold: Boolean = false): JsonArray = buildJsonArray {
         add(buildJsonObject {
             putJsonArray("functionDeclarations") {
+                if (includeHold) add(CallHoldTool.declaration)
                 add(buildJsonObject {
                     put("name", TOOL_END_CALL)
                     put(
@@ -44,7 +46,11 @@ internal object GeminiLiveTools {
                 add(buildJsonObject {
                     if (id.isNotBlank()) put("id", id)
                     put("name", name)
-                    putJsonObject("response") { put("result", result) }
+                    putJsonObject("response") {
+                        val structured = if (name == com.kanhaji.vaani.domain.library.ReferenceLibrary.READ)
+                            runCatching { Json.parseToJsonElement(result) as? JsonObject }.getOrNull() else null
+                        if (structured != null) put("result", structured) else put("result", result)
+                    }
                 })
             }
         }

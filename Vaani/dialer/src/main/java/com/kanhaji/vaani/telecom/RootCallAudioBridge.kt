@@ -5,7 +5,6 @@ import android.net.LocalSocket
 import android.util.Log
 import com.kanhaji.core.common.coroutines.AppDispatchers
 import com.kanhaji.vaani.data.VaaniConstants
-import com.kanhaji.vaani.domain.AudioResampler
 import com.kanhaji.vaani.domain.BridgeMode
 import com.kanhaji.vaani.domain.CallAudioBridge
 import com.kanhaji.vaani.model.DialerError
@@ -16,7 +15,6 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,7 +34,6 @@ class RootCallAudioBridge(
     companion object {
         private const val BIN_BRIDGE = "/data/adb/ksu/bin/vaani_audio_bridge"
         private const val ACCEPT_TIMEOUT_MS = 5_000L
-        private const val MAX_TX_CHUNK_BYTES = 16_384
     }
 
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
@@ -48,7 +45,7 @@ class RootCallAudioBridge(
     private val _isConnected = MutableStateFlow(false)
     override val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
-    @Volatile private var txChannel: Channel<Pair<Byte, ByteArray>>? = null
+    @Volatile private var txChannel: BridgeTransmitQueue? = null
     @Volatile private var serverSocket: LocalServerSocket? = null
     @Volatile private var clientSocket: LocalSocket? = null
     @Volatile private var rootProcess: Process? = null
@@ -62,7 +59,7 @@ class RootCallAudioBridge(
             stopLocked()
             manualStop = false
             val socketName = "vaani_bridge_${UUID.randomUUID()}"
-            val channel = Channel<Pair<Byte, ByteArray>>(Channel.UNLIMITED)
+            val channel = BridgeTransmitQueue()
             runCatching {
                 val server = LocalServerSocket(socketName).also { serverSocket = it }
                 Log.d(VaaniConstants.TAG_TELECOM, "Starting root bridge socket=$socketName mode=${mode.cliArg}")
@@ -91,13 +88,12 @@ class RootCallAudioBridge(
     override fun enqueueTx48k(pcm48k: ByteArray) {
         val ch = txChannel ?: return
         if (!_isConnected.value || pcm48k.isEmpty()) return
-        AudioResampler.chunkFrames(pcm48k, MAX_TX_CHUNK_BYTES).forEach { ch.trySend(BridgeSocketFramer.MSG_TX_PCM to it) }
+        if (!ch.enqueue(pcm48k) && _isConnected.value) _errors.tryEmit("Call audio queue is full")
     }
 
     override fun flushTx() {
         val ch = txChannel ?: return
-        while (ch.tryReceive().isSuccess) Unit
-        if (_isConnected.value) ch.trySend(BridgeSocketFramer.MSG_FLUSH to ByteArray(0))
+        if (_isConnected.value) ch.flush()
     }
 
     override suspend fun stop() = lifecycleMutex.withLock { withContext(dispatchers.io) { stopLocked() } }
@@ -112,7 +108,7 @@ class RootCallAudioBridge(
         if (hadProc) runCatching { ProcessBuilder("su", "-c", "pkill -INT -x vaani_audio_bridge 2>/dev/null; true").start().waitFor() }
     }
 
-    private fun startIoLoops(socket: LocalSocket, channel: Channel<Pair<Byte, ByteArray>>) {
+    private fun startIoLoops(socket: LocalSocket, channel: BridgeTransmitQueue) {
         readerJob = scope.launch {
             var reportedError = false
             runCatching {
@@ -136,11 +132,7 @@ class RootCallAudioBridge(
         }
         writerJob = scope.launch {
             runCatching {
-                val out = socket.outputStream
-                for ((type, data) in channel) {
-                    BridgeSocketFramer.writeFrame(out, type, data)
-                    if (type == BridgeSocketFramer.MSG_STOP) break
-                }
+                channel.writeTo(socket.outputStream)
             }.onFailure { err -> if (!manualStop) Log.w(VaaniConstants.TAG_TELECOM, "Bridge writer stopped", err) }
         }
     }

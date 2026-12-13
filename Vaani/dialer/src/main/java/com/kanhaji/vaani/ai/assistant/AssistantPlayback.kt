@@ -1,16 +1,22 @@
 package com.kanhaji.vaani.ai.assistant
 
 import android.media.AudioAttributes
-import android.media.AudioFormat
+import android.media.AudioDeviceInfo
 import android.media.AudioTrack
+import android.util.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlin.coroutines.coroutineContext
 
 /** One ordered writer per playback session. The socket and UI never wait for speaker capacity. */
-internal class AssistantPlayback {
+internal class AssistantPlayback(
+    private val usage: Int = AudioAttributes.USAGE_MEDIA,
+    private val outputDevice: AudioDeviceInfo? = null,
+    private val startBufferMs: Int = 50
+) {
     private sealed interface Item {
         data class Audio(val pcm: ByteArray) : Item
+        data object FinishTurn : Item
         data class Drain(val done: CompletableDeferred<Boolean>) : Item
     }
 
@@ -24,16 +30,32 @@ internal class AssistantPlayback {
         worker = CoroutineScope(Dispatchers.IO).launch {
             var speaker: AudioTrack? = null
             var framesWritten = 0L
+            var lastUnderruns = 0
             try {
                 for (item in items) {
                     ensureActive()
                     when (item) {
                         is Item.Audio -> {
-                            val track = speaker ?: openSpeaker().also { speaker = it }
+                            val track = speaker ?: openAssistantSpeaker(usage, outputDevice, startBufferMs).also { speaker = it }
+                            if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                                track.setStartThresholdInFrames(startThreshold(track))
+                                Log.d("VaaniLiveAudio", "speakerStart thresholdFrames=${track.startThresholdInFrames}")
+                                track.play()
+                            }
                             writeFully(item.pcm) { pcm, offset, size ->
                                 track.write(pcm, offset, size, AudioTrack.WRITE_NON_BLOCKING)
                             }
                             framesWritten += item.pcm.size / 2
+                        }
+                        Item.FinishTurn -> speaker?.takeIf { framesWritten > 0 }?.let { track ->
+                            track.queueTurnTail()
+                            awaitSpeaker(track, framesWritten)
+                            track.pause()
+                            track.flush()
+                            val underruns = track.underrunCount
+                            Log.d("VaaniLiveAudio", "speakerTurnFinished framesWritten=$framesWritten underrunsSinceLastTurn=${underruns - lastUnderruns}")
+                            lastUnderruns = underruns
+                            framesWritten = 0
                         }
                         is Item.Drain -> {
                             try {
@@ -49,7 +71,7 @@ internal class AssistantPlayback {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: IllegalStateException) {
-                android.util.Log.w("VaaniLiveAudio", "Speaker playback failed", failure)
+                Log.w("VaaniLiveAudio", "Speaker playback failed type=${failure.javaClass.simpleName}")
             } finally {
                 items.close()
                 while (true) {
@@ -57,6 +79,7 @@ internal class AssistantPlayback {
                     if (pending is Item.Drain) pending.done.complete(false)
                 }
                 speaker?.let { track ->
+                    Log.d("VaaniLiveAudio", "speakerReleased framesWritten=$framesWritten underruns=${track.underrunCount}")
                     try { track.pause(); track.flush() } finally { track.release() }
                 }
             }
@@ -64,6 +87,8 @@ internal class AssistantPlayback {
     }
 
     fun play(pcm: ByteArray) { queue?.trySend(Item.Audio(pcm)) }
+
+    fun finishTurn() { queue?.trySend(Item.FinishTurn) }
 
     suspend fun drain(): Boolean {
         val done = CompletableDeferred<Boolean>()
@@ -75,6 +100,12 @@ internal class AssistantPlayback {
         queue?.close()
         queue = null
         worker = null
+    }
+
+    suspend fun stopAndWait() {
+        val previous = worker
+        stop()
+        previous?.join()
     }
 
     private suspend fun awaitSpeaker(track: AudioTrack, target: Long) {
@@ -95,20 +126,10 @@ internal class AssistantPlayback {
         }
     }
 
-    private fun openSpeaker(): AudioTrack {
-        val rate = 24_000
-        val format = AudioFormat.Builder().setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
-        val minimum = AudioTrack.getMinBufferSize(rate, format.channelMask, format.encoding)
-        return AudioTrack.Builder().setAudioFormat(format)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setBufferSizeInBytes(maxOf(minimum * 2, rate / 4))
-            .setTransferMode(AudioTrack.MODE_STREAM).build().also { track ->
-                track.setStartThresholdInFrames(minOf(track.bufferSizeInFrames, rate / 20))
-                track.play()
-            }
-    }
+    private fun startThreshold(track: AudioTrack): Int =
+        minOf(track.bufferSizeInFrames, track.sampleRate * startBufferMs / 1000)
+
+
 }
 
 internal suspend fun writeFully(pcm: ByteArray, write: (ByteArray, Int, Int) -> Int) {

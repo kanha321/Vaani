@@ -12,6 +12,7 @@ data class GeminiConfig(
     val modelId: String = DEFAULT_MODEL,
     val thinkingLevel: String = DEFAULT_THINKING_LEVEL,
     val voiceName: String = DEFAULT_VOICE,
+    val personalInstructions: String = "",
     val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
     val monitorLocally: Boolean = false,
     val autoMuteMic: Boolean = true,
@@ -19,7 +20,8 @@ data class GeminiConfig(
     val autoAnswerDelaySeconds: Int = DEFAULT_AUTO_ANSWER_DELAY_SECONDS,
     val autoAnswerScope: AutoAnswerScope = AutoAnswerScope.ALL,
     val autoRecordCalls: Boolean = false,
-    val recordingDirUri: String? = null
+    val recordingDirUri: String? = null,
+    val callReferenceIds: Set<String> = emptySet()
 ) {
     companion object {
         const val DEFAULT_MODEL = "gemini-4-live"
@@ -28,7 +30,8 @@ data class GeminiConfig(
         const val DEFAULT_AUTO_ANSWER_DELAY_SECONDS = 15
         const val MIN_AUTO_ANSWER_DELAY_SECONDS = 0
         const val MAX_AUTO_ANSWER_DELAY_SECONDS = 30
-        const val DEFAULT_SYSTEM_PROMPT =
+        const val DEFAULT_SYSTEM_PROMPT = "Take a message when someone needs me. Confirm important details before finishing."
+        const val LEGACY_SYSTEM_PROMPT =
             "You are answering a phone call on behalf of the user. Speak concisely, naturally, and politely. Take messages clearly if the caller needs the user."
 
         val PRESET_MODELS = listOf(

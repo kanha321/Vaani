@@ -63,4 +63,4 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 - **SoC / Platform:** Qualcomm `taro` (`ukee` SKU), PAL + AGM + ADSP audio stack (`Incall_Music` on `PCM114`).
 - **Root (`KernelSU` `u:r:ksu:s0`):** Required by `uplink-cli/` binaries (`/data/adb/ksu/bin/uplink_play` and `/data/adb/ksu/bin/vaani_audio_bridge`) because Enforcing SELinux restricts `hal_audio_hwservice` (`vendor.qti.hardware.pal::IPAL`) to `hal_audio_client` domains. The base dialer UI itself runs as a standard unprivileged default-dialer app.
 
-- vDialer uses Room schema v3 for call observations, the paged call history index, and recording metadata. A non-exported AndroidX FileProvider serves app-private audio; external recordings retain their Storage Access Framework document URIs.
+- vDialer uses Room schema v6 for call observations, the paged call history index, recording metadata, and private reference files. The reference importer uses Android’s document picker and a scoped read grant. A non-exported AndroidX FileProvider serves app-private audio; external recordings retain their Storage Access Framework document URIs.

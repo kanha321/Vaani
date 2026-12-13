@@ -13,15 +13,22 @@ internal sealed class CallActivation(val reason: String) {
     class Immediate(task: ScheduleDraft) : Outbound("The user just asked you to call now about this task.", task)
     class Scheduled(task: ScheduleDraft) : Outbound("The user previously arranged this call for this time.", task)
 
-    fun setup(config: GeminiConfig, call: ActiveCallState): GeminiSetupConfig {
-        val base = TranscriptReducer.buildSetupConfig(config, call)
-        val instruction = if (this is Outbound) OutboundPrompt.build(task) else base.systemInstruction
+    fun setup(config: GeminiConfig, call: ActiveCallState? = null): GeminiSetupConfig {
+        val base = if (this is Outbound) GeminiSetupConfig(config.modelId, config.thinkingLevel, config.voiceName, "")
+        else TranscriptReducer.buildSetupConfig(config, call ?: ActiveCallState("", "", phase = com.kanhaji.vaani.model.ActiveCallPhase.ACTIVE))
+        return compose(config, base)
+    }
+
+    fun compose(config: GeminiConfig, base: GeminiSetupConfig): GeminiSetupConfig {
+        val instruction = if (this is Outbound) OutboundPrompt.build(task, config.systemPrompt) else base.systemInstruction
         return base.copy(
+            turnTaking = TurnTakingConfig(),
             modelId = if (this is Outbound && base.modelId.contains("translate")) GeminiConfig.DEFAULT_MODEL else base.modelId,
             systemInstruction = """$instruction
                 |Why you joined: $reason
                 |Use this context throughout the call. Answer what was said, in the speaker's language.
-                |Never invent why the user did not answer. Do not volunteer an AI introduction.
+                |Never invent why the user did not answer. Use the recipient's name only when the device or caller supplied it. If a name is wrong, acknowledge the correction and return to the current question.
+                |Do not volunteer an AI introduction or repeat an opening after the conversation has started. An app cue is a private instruction, never something the caller said.
                 |If asked, identify yourself truthfully as Vaani, the user's AI assistant. Never impersonate the user.
             """.trimMargin()
         )
@@ -30,6 +37,6 @@ internal sealed class CallActivation(val reason: String) {
     fun opening(): String = when (this) {
         Unanswered, Delegated -> "The line is connected. Respond to the caller if they spoke, otherwise greet them naturally using your call context."
         Handoff -> "Respond to what you heard, or briefly offer help if the line is silent."
-        is Outbound -> "Respond naturally and begin with the saved task."
+        is Outbound -> "Private call cue: the line is quiet. Briefly greet the recipient once, then listen."
     }
 }

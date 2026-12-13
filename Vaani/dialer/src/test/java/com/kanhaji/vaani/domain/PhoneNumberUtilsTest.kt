@@ -18,6 +18,30 @@ class PhoneNumberUtilsTest {
     }
 
     @Test
+    fun maskPhoneNumber_formattedNumber_masksAllButLastFourDigits() {
+        // Arrange
+        val number = "+1 (415) 555-2671"
+
+        // Act
+        val result = PhoneNumberUtils.maskPhoneNumber(number)
+
+        // Assert
+        assertThat(result).isEqualTo("+. (...) ...-2671")
+    }
+
+    @Test
+    fun maskPhoneNumber_numberWithFourOrFewerDigits_preservesNumber() {
+        // Arrange
+        val number = "+1 23"
+
+        // Act
+        val result = PhoneNumberUtils.maskPhoneNumber(number)
+
+        // Assert
+        assertThat(result).isEqualTo(number)
+    }
+
+    @Test
     fun normalizeDialInput_withDtmfAndPauseChars_preservesDialSymbols() {
         // Arrange
         val input = "+91 98765-43210,*123#;"

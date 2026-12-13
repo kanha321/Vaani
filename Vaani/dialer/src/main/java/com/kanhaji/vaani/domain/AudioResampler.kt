@@ -19,6 +19,25 @@ object AudioResampler {
         return out
     }
 
+    /** Causal two-to-one interpolation. Carry the preceding sample across Live packet boundaries. */
+    class LiveUpsampler {
+        private var previous: Int? = null
+
+        fun convert(pcm24k: ByteArray): ByteArray {
+            val count = pcm24k.size / 2
+            val out = ByteArray(count * 4)
+            for (i in 0 until count) {
+                val sample = readLe16(pcm24k, i * 2)
+                writeLe16(out, i * 4, ((previous ?: sample) + sample) / 2)
+                writeLe16(out, i * 4 + 2, sample)
+                previous = sample
+            }
+            return out
+        }
+
+        fun reset() { previous = null }
+    }
+
     fun upsample16kTo48kMono(pcm16k: ByteArray): ByteArray {
         val sampleCount = pcm16k.size / 2
         if (sampleCount == 0) return ByteArray(0)

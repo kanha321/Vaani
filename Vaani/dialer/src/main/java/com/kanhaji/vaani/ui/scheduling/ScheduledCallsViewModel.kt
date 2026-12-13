@@ -71,11 +71,10 @@ internal class ScheduledCallsViewModel(
     fun dial(call: ScheduledCall) = runAction { scheduler.dialManually(call.id, call.revision) }
     fun clearFeedback() { _feedback.value = null }
 
-    fun startDryRun(draft: ScheduleDraft) {
-        if (dryRunJob?.isActive == true) return
-        val number = draft.number.filter(Char::isDigit)
-        if (number.length !in 7..15 || draft.goal.isBlank() || draft.endCondition.isBlank()) {
-            _dryRun.value = "Enter the destination, goal, and end condition before a dry run."
+    fun startDryRun(activation: com.kanhaji.vaani.domain.CallActivation) {
+        if (_rehearsing.value) return
+        if (activation is com.kanhaji.vaani.domain.CallActivation.Outbound && activation.task.goal.isBlank()) {
+            _dryRun.value = "Enter a task for the practice call."
             return
         }
         _rehearsing.value = true
@@ -83,7 +82,7 @@ internal class ScheduledCallsViewModel(
         dryRunJob = viewModelScope.launch {
             try {
                 _dryRun.value = withContext(Dispatchers.IO) {
-                    rehearsal.run(draft) { _dryRun.value = "Say hello to begin the dry run." }
+                    rehearsal.run(activation) { _dryRun.value = "Practice call connected." }
                 }
             } catch (cancelled: CancellationException) {
                 _dryRun.value = null

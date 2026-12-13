@@ -44,7 +44,7 @@ fun GeminiSettingsGroup(
     ) {
         SettingsCardGroup {
             SettingsActionItem(
-                title = "Vaani API Key",
+                title = "Gemini API Key",
                 subtitle = if (config.hasApiKey) "Configured (${config.apiKeyMasked})" else "Not set — tap to add API key",
                 icon = Icons.Outlined.Key,
                 onClick = onEditApiKey
@@ -60,7 +60,7 @@ fun GeminiSettingsGroup(
             SettingsDivider()
             SettingsActionItem(title = "Voice", subtitle = config.voiceName, icon = Icons.Outlined.RecordVoiceOver, onClick = onEditVoice)
             SettingsDivider()
-            SettingsActionItem(title = "Assistant Instructions", subtitle = config.systemPrompt.take(72), icon = Icons.Outlined.ChatBubbleOutline, onClick = onEditPrompt)
+            SettingsActionItem(title = "Assistant Instructions", subtitle = "Call handling, Personal Live, and reference library", icon = Icons.Outlined.ChatBubbleOutline, onClick = onEditPrompt)
             SettingsDivider()
             SettingsSwitchItem(
                 checked = config.autoAnswerEnabled,
@@ -109,5 +109,5 @@ fun GeminiSettingsGroup(
 }
 
 internal fun liveModelLabel(id: String): String =
-    id.removePrefix("models/").replace("gemini", "Vaani", ignoreCase = true)
+    id.removePrefix("models/")
         .split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }

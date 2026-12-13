@@ -4,6 +4,18 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
 class AudioResamplerTest {
+    @Test
+    fun convert_splitPackets_matchesContinuousWaveformAndResetsOnFlush() {
+        val samples = byteArrayOf(0, 1, 0, 2, 0, 3, 0, 4)
+        val whole = AudioResampler.LiveUpsampler().convert(samples)
+        val streaming = AudioResampler.LiveUpsampler()
+        val first = streaming.convert(samples.copyOfRange(0, 4))
+        val rest = streaming.convert(samples.copyOfRange(4, 8))
+        org.junit.Assert.assertArrayEquals(whole, first + rest)
+        streaming.reset()
+        org.junit.Assert.assertArrayEquals(whole, streaming.convert(samples))
+    }
+
 
     @Test
     fun upsample24kTo48kMono_twoSamples_doublesFramesWithLinearMidpoint() {

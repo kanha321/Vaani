@@ -44,19 +44,23 @@ object GeminiProtocol {
                         putJsonArray("parts") { add(buildJsonObject { put("text", config.systemInstruction) }) }
                     }
                 }
-                put("tools", when {
+                addTurnTaking(config, modelPath)
+                val sessionTools = when {
                     config.personalAssistant -> AssistantTools.declarations()
-                    config.outbound -> OutboundTools.declarations()
-                    else -> GeminiLiveTools.buildToolsSetupArray()
-                })
+                    config.outbound -> OutboundTools.declarations(config.turnTaking != null)
+                    else -> GeminiLiveTools.buildToolsSetupArray(config.turnTaking != null)
+                }
+                put("tools", if (config.referenceLibrary) withLibraryTool(sessionTools) else sessionTools)
                 if (!config.personalAssistant) putJsonObject("inputAudioTranscription") {}
                 putJsonObject("outputAudioTranscription") {}
                 if (!config.personalAssistant) {
                     putJsonObject("sessionResumption") { config.resumptionHandle?.let { put("handle", it) } }
                 }
                 putJsonObject("contextWindowCompression") {
-                    put("triggerTokens", 6000)
-                    putJsonObject("slidingWindow") { put("targetTokens", 3000) }
+                    if (config.personalAssistant) put("triggerTokens", 6000)
+                    putJsonObject("slidingWindow") {
+                        if (config.personalAssistant) put("targetTokens", 3000)
+                    }
                 }
             }
         }.toString()

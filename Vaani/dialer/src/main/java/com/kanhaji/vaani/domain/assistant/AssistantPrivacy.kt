@@ -1,5 +1,6 @@
 package com.kanhaji.vaani.domain.assistant
 
+import com.kanhaji.vaani.domain.PhoneNumberUtils
 import java.text.Normalizer
 
 internal object AssistantPrivacy {
@@ -30,6 +31,9 @@ internal object AssistantPrivacy {
             if (digits.length > 4) " [digits ending in ${digits.takeLast(4)}] " else match.value
         }
     }
+
+    fun maskPhoneNumbersForDisplay(text: String): String =
+        numbers.replace(text) { match -> PhoneNumberUtils.maskPhoneNumber(match.value) }
 
     fun contactLabel(name: String): String = name
         .takeIf { candidate -> candidate.none(Char::isDigit) && redact(candidate) == candidate }

@@ -5,6 +5,21 @@ object PhoneNumberUtils {
     fun extractDigits(input: String): String =
         input.filter { it.isDigit() }
 
+    fun maskPhoneNumber(number: String): String {
+        var digitsToMask = (extractDigits(number).length - 4).coerceAtLeast(0)
+        if (digitsToMask == 0) return number
+        return buildString(number.length) {
+            number.forEach { character ->
+                if (character.isDigit() && digitsToMask > 0) {
+                    append('.')
+                    digitsToMask--
+                } else {
+                    append(character)
+                }
+            }
+        }
+    }
+
     fun normalizeDialInput(input: String): String =
         input.filter { it.isDigit() || it == '+' || it == '*' || it == '#' || it == ',' || it == ';' }
 

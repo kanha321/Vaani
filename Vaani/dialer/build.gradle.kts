@@ -15,6 +15,11 @@ android {
         applicationId = "com.kanhaji.vaani.dialer"
         minSdk = 31
         targetSdk = 37
+        val conversationalCalls = providers.gradleProperty("vaani.conversationalCalls").orNull?.toBooleanStrict() ?: true
+        buildConfigField("boolean", "CONVERSATIONAL_CALLS", conversationalCalls.toString())
+        val silenceMs = providers.gradleProperty("vaani.callSilenceMs").orNull?.toInt() ?: 600
+        require(silenceMs in 100..2000)
+        buildConfigField("int", "CALL_SILENCE_MS", silenceMs.toString())
         versionCode = 1
         versionName = "1.0"
 
@@ -35,6 +40,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
     testOptions {

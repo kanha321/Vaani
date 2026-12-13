@@ -12,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.kanhaji.vaani.domain.PhoneNumberUtils
 import com.kanhaji.vaani.domain.assistant.AssistantProposal
 import com.kanhaji.vaani.ui.scheduling.ScheduleEditor
 import com.kanhaji.vaani.ui.scheduling.ScheduledCallsViewModel
@@ -30,7 +31,7 @@ internal fun AssistantReview(state: AssistantState, assistant: AssistantViewMode
                     text = {
                         Column {
                             Text(proposal.recipient.name)
-                            Text(proposal.recipient.number)
+                            Text(PhoneNumberUtils.maskPhoneNumber(proposal.recipient.number))
                             Text(proposal.goal.ifBlank { "You’ll speak" })
                             if (state.sims.isEmpty()) Text("Allow phone access to select a SIM.")
                             when (state.sims.size) {

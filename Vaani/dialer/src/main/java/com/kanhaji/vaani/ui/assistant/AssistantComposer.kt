@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kanhaji.vaani.domain.assistant.AssistantPrivacy
 
 @Composable
 internal fun AssistantComposer(
@@ -87,7 +88,7 @@ internal fun AssistantMessage(line: AssistantLine) {
         OutlinedCard {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text(if (line.fromAssistant) "Vaani" else "You", style = MaterialTheme.typography.labelMedium)
-                Text(line.text)
+                Text(AssistantPrivacy.maskPhoneNumbersForDisplay(line.text))
             }
         }
     }

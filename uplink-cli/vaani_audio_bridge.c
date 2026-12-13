@@ -14,6 +14,7 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <time.h>
 
 #define PAL_LIB_PATH "/vendor/lib64/libpalclient.so"
 #define PAL_STREAM_VOICE_CALL_MUSIC 7
@@ -110,6 +111,12 @@ static void vlog(int prio, const char *fmt, ...) {
     if (p_alog) p_alog(prio, "VaaniBridge", "%s", msg);
 }
 
+static long long monotonic_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 static void on_sig(int sig) { (void)sig; g_stop = 1; }
 
 static void fill_cfg(struct pal_media_config *c, uint32_t sr) {
@@ -151,7 +158,7 @@ static void rb_push(const uint8_t *data, size_t len) {
     pthread_mutex_unlock(&g_rb_mu);
 }
 
-static void rb_pop_or_silence(uint8_t *out, size_t len) {
+static size_t rb_pop_or_silence(uint8_t *out, size_t len) {
     pthread_mutex_lock(&g_rb_mu);
     size_t take = (g_rb_count < len) ? g_rb_count : len;
     if (take > 0) {
@@ -162,8 +169,10 @@ static void rb_pop_or_silence(uint8_t *out, size_t len) {
         g_rb_head = (g_rb_head + take) % TX_RING_CAP;
         g_rb_count -= take;
     }
+    size_t remaining = g_rb_count;
     pthread_mutex_unlock(&g_rb_mu);
     if (take < len) memset(out + take, 0, len - take);
+    return remaining;
 }
 
 static int read_all(int fd, uint8_t *buf, size_t len) {
@@ -250,8 +259,15 @@ static void *tx_worker(void *arg) {
 
     uint8_t pcm[TX_CHUNK_BYTES];
     uint64_t chunks = 0;
+    unsigned quiet_frames = 20;
     while (!g_stop) {
-        rb_pop_or_silence(pcm, sizeof(pcm));
+        size_t queued = rb_pop_or_silence(pcm, sizeof(pcm));
+        int audible = 0;
+        for (size_t i = 0; i + 1 < sizeof(pcm); i += 2) {
+            int sample = (int16_t)((uint16_t)pcm[i] | ((uint16_t)pcm[i + 1] << 8));
+            if (abs(sample) > 128) { audible = 1; break; }
+        }
+        long long write_ms = monotonic_ms();
         size_t off = 0;
         while (off < sizeof(pcm) && !g_stop) {
             struct pal_buffer buf;
@@ -266,6 +282,9 @@ static void *tx_worker(void *arg) {
             }
             off += (size_t)w;
         }
+        if (audible && quiet_frames >= 8 && off == sizeof(pcm))
+            vlog(4, "uplinkOnset monotonicMs=%lld queueMs=%zu", write_ms, queued / 96);
+        quiet_frames = audible ? 0 : (quiet_frames < 20 ? quiet_frames + 1 : 20);
         if (chunks == 0) vlog(4, "tx_worker: first TX chunk written");
         chunks++;
     }
@@ -424,6 +443,7 @@ int main(int argc, char **argv) {
             tx_frames++;
         } else if (type == MSG_FLUSH) {
             rb_flush();
+            vlog(4, "ringFlush monotonicMs=%lld", monotonic_ms());
         } else if (type == MSG_STOP) {
             g_stop = 1; break;
         }

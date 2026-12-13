@@ -38,11 +38,15 @@ internal val schedulingModule = module {
     single<AssistantCallGateway> { get<AndroidScheduledTelecom>() }
     single { ScheduledCallObserver(androidContext(), get(), get(), get(), get(), get()) }
     single { CallScheduler(get(), get(), get(), get(), System::currentTimeMillis) { get<com.kanhaji.vaani.domain.GeminiSettingsRepository>().config.value.hasApiKey } }
+    single { get<ScheduleDatabase>().references() }
+    single { com.kanhaji.vaani.data.library.ReferenceLibraryStore(get(), androidContext().contentResolver) }
+    viewModel { com.kanhaji.vaani.ui.library.ReferenceLibraryViewModel(get(), get()) }
     single { DryRunMicrophone(androidContext()) }
     single {
         val http = get<OkHttpClient>()
         val dispatchers = get<AppDispatchers>()
-        ScheduledCallDryRun(get(), get()) { OkHttpGeminiLiveClient(http, dispatchers) }
+        val logger = get<com.kanhaji.vaani.domain.GeminiLogger>()
+        ScheduledCallDryRun(get(), androidContext(), get(), get(), get()) { OkHttpGeminiLiveClient(http, dispatchers, logger = logger) }
     }
     viewModel { com.kanhaji.vaani.ui.recents.CallHistoryViewModel(get(), get(), get(), get(), androidContext()) }
     viewModel { ScheduledCallsViewModel(get(), get(), get()) }

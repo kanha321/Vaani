@@ -1,23 +1,20 @@
 package com.kanhaji.vaani.ai
 
 import com.kanhaji.vaani.data.VaaniConstants
-import com.kanhaji.vaani.domain.CallController
 import com.kanhaji.vaani.domain.GeminiFunctionCall
 import com.kanhaji.vaani.domain.GeminiLiveClient
 import com.kanhaji.vaani.domain.GeminiLiveTools
 import com.kanhaji.vaani.domain.GeminiLogger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal class EndCallCoordinator(
-    private val callController: CallController,
     private val geminiClient: GeminiLiveClient,
     private val logger: GeminiLogger,
-    private val clockMs: () -> Long
+    private val clockMs: () -> Long,
+    private val ownsCall: () -> Boolean
 ) {
     private var txDrainAtMs = 0L
     private var requestedAtMs = 0L
@@ -48,7 +45,8 @@ internal class EndCallCoordinator(
         calls: List<GeminiFunctionCall>,
         streamScope: CoroutineScope,
         onFlushTranscripts: () -> Unit,
-        onDisconnectingByGemini: () -> Unit
+        onDisconnectingByGemini: () -> Unit,
+        disconnect: suspend () -> Unit
     ) {
         for (call in calls) {
             if (call.name != GeminiLiveTools.TOOL_END_CALL) {
@@ -56,7 +54,7 @@ internal class EndCallCoordinator(
                 continue
             }
             onFlushTranscripts()
-            logger.d(VaaniConstants.TAG_GEMINI, "Tool end_call id=${call.id} reason=${call.reason ?: "none"}")
+            logger.d(VaaniConstants.TAG_GEMINI, "Received end_call request")
             geminiClient.sendToolResponse(call.id, call.name, "Disconnecting call after final audio finishes.")
             if (pendingJob == null) {
                 pendingCallId = call.id
@@ -65,11 +63,11 @@ internal class EndCallCoordinator(
                 turnCompletedAfterTool = false
                 pendingJob = streamScope.launch {
                     awaitAudioDrain()
+                    if (!ownsCall()) return@launch
                     endedByGemini = true
                     onDisconnectingByGemini()
                     logger.d(VaaniConstants.TAG_GEMINI, "Disconnecting call per Vaani end_call")
-                    callController.rejectOrDisconnect()
-                    streamScope.cancel(CancellationException("Call ended by Vaani"))
+                    disconnect()
                 }
             }
         }

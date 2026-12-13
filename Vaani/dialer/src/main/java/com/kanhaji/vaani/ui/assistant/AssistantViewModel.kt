@@ -33,6 +33,7 @@ internal class AssistantViewModel(
     private var conversation: AssistantConversation? = null
     private var sessionJob: Job? = null
     private val voice = AssistantVoiceInput(speech, viewModelScope, _state)
+    private var activeReferences = com.kanhaji.vaani.domain.library.SessionReferences(emptyList())
     private var foreground = false
     private var closingForCall: Job? = null
 
@@ -61,7 +62,8 @@ internal class AssistantViewModel(
         return contacts.contacts.value.any { it.lookupKey == key && it.phones.any { phone -> phone.number == recipient.number } }
     }
 
-    fun resume() {
+    fun resume(references: com.kanhaji.vaani.domain.library.SessionReferences = activeReferences) {
+        activeReferences = references
         foreground = true
         if (sessionJob?.isActive == true || closingForCall?.isActive == true) return
         if (calls.callState.value != null) {
@@ -76,7 +78,7 @@ internal class AssistantViewModel(
             connection = AssistantConnection.CONNECTING, voiceAvailable = speech.available(),
             sims = gateway.availableSims()
         )
-        val current = AssistantConversation(session(), contacts, Clock.systemDefaultZone(), _state, directory.newSession(), voice::stop, ::confirmed)
+        val current = AssistantConversation(session(), contacts, Clock.systemDefaultZone(), _state, directory.newSession(), voice::stop, references, ::confirmed)
         conversation = current
         sessionJob = viewModelScope.launch { current.run() }
     }
@@ -136,9 +138,7 @@ internal class AssistantViewModel(
         if (!foreground || speech.locked() || proposal.id != id) return
         conversation?.let { spoken.save(it, proposal, draft) }
     }
-
     fun message(text: String) = _state.update { it.copy(notice = text) }
-
     private fun stop(status: AssistantConnection) {
         voice.stop()
         conversation?.deactivate()

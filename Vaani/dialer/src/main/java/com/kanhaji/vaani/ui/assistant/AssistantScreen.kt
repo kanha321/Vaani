@@ -29,6 +29,7 @@ import com.kanhaji.core.navigation.navigator.LocalNavigator
 import com.kanhaji.core.navigation.screen.NavScreen
 import com.kanhaji.vaani.design.LocalSuiteBack
 import com.kanhaji.vaani.design.SuiteScrollScaffold
+import com.kanhaji.vaani.domain.PhoneNumberUtils
 import com.kanhaji.vaani.navigation.SettingsNavScreen
 import com.kanhaji.vaani.ui.components.VaaniLoading
 import kotlinx.serialization.Serializable
@@ -36,11 +37,11 @@ import org.koin.androidx.compose.koinViewModel
 
 @Serializable
 internal data object AssistantNavScreen : NavScreen {
-    @Composable override fun Content() = AssistantScreen()
+    @Composable override fun Content() = com.kanhaji.vaani.ui.library.PersonalReferenceSetup { AssistantScreen(it) }
 }
 
 @Composable
-private fun AssistantScreen(viewModel: AssistantViewModel = koinViewModel()) {
+private fun AssistantScreen(references: com.kanhaji.vaani.domain.library.SessionReferences, viewModel: AssistantViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val back = LocalSuiteBack.current
     val navigator = LocalNavigator.current
@@ -55,7 +56,7 @@ private fun AssistantScreen(viewModel: AssistantViewModel = koinViewModel()) {
     val list = rememberLazyListState()
     val showProgress = state.connection == AssistantConnection.CONNECTING || state.waiting
     LifecycleResumeEffect(viewModel) {
-        viewModel.resume()
+        viewModel.resume(references)
         onPauseOrDispose { viewModel.pause() }
     }
     if (live) {
@@ -114,7 +115,7 @@ private fun AssistantScreen(viewModel: AssistantViewModel = koinViewModel()) {
                 if (state.partial.isNotBlank()) item { AssistantMessage(AssistantLine(true, state.partial)) }
                 items(state.choices, key = { it.ref }) { choice ->
                     OutlinedButton(enabled = state.canInput, onClick = { viewModel.select(choice) }) {
-                        Text(listOf(choice.name, choice.label, choice.number).filter(String::isNotBlank).joinToString(" · "))
+                        Text(listOf(choice.name, choice.label, PhoneNumberUtils.maskPhoneNumber(choice.number)).filter(String::isNotBlank).joinToString(" · "))
                     }
                 }
                 if (showProgress) item { VaaniLoading(if (state.waiting) "Waiting for Vaani" else "Connecting to Vaani Live") }

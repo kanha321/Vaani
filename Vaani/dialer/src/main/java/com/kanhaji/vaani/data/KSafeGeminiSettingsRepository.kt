@@ -17,6 +17,8 @@ class KSafeGeminiSettingsRepository(
         private const val KEY_MODEL = "vaani_gemini_model_id"
         private const val KEY_THINKING = "vaani_gemini_thinking_level"
         private const val KEY_VOICE = "vaani_gemini_voice_name"
+        private const val KEY_PERSONAL_INSTRUCTIONS = "vaani_personal_instructions"
+        private const val KEY_CALL_REFERENCES = "vaani_call_reference_ids"
         private const val KEY_PROMPT = "vaani_gemini_system_prompt"
         private const val KEY_MONITOR = "vaani_gemini_monitor_locally"
         private const val KEY_AUTO_MUTE = "vaani_gemini_auto_mute_mic"
@@ -45,27 +47,32 @@ class KSafeGeminiSettingsRepository(
         kSafeProvider.secure.putDirect(KEY_API_KEY, cleaned)
         _config.value = loadConfig()
     }
-
     override fun clearApiKey() {
         kSafeProvider.secure.putDirect(KEY_API_KEY, "")
         _config.value = loadConfig()
     }
-
     override fun updateModel(modelId: String) {
         val cleaned = modelId.trim().ifEmpty { GeminiConfig.DEFAULT_MODEL }
         kSafeProvider.prefs.putDirect(KEY_MODEL, cleaned)
         _config.value = loadConfig()
     }
-
     override fun updateThinkingLevel(level: String) {
         val cleaned = level.trim().uppercase().ifEmpty { GeminiConfig.DEFAULT_THINKING_LEVEL }
         kSafeProvider.prefs.putDirect(KEY_THINKING, cleaned)
         _config.value = loadConfig()
     }
-
     override fun updateVoice(voiceName: String) {
         val cleaned = voiceName.trim().ifEmpty { GeminiConfig.DEFAULT_VOICE }
         kSafeProvider.prefs.putDirect(KEY_VOICE, cleaned)
+        _config.value = loadConfig()
+    }
+    override fun updatePersonalInstructions(prompt: String) {
+        kSafeProvider.prefs.putDirect(KEY_PERSONAL_INSTRUCTIONS, prompt.trim())
+        _config.value = loadConfig()
+    }
+
+    override fun updateCallReferences(ids: Set<String>) {
+        kSafeProvider.prefs.putDirect(KEY_CALL_REFERENCES, ids.sorted().joinToString(","))
         _config.value = loadConfig()
     }
 
@@ -74,17 +81,14 @@ class KSafeGeminiSettingsRepository(
         kSafeProvider.prefs.putDirect(KEY_PROMPT, cleaned)
         _config.value = loadConfig()
     }
-
     override fun setMonitorLocally(enabled: Boolean) {
         kSafeProvider.prefs.putDirect(KEY_MONITOR, enabled)
         _config.value = loadConfig()
     }
-
     override fun setAutoMuteMic(enabled: Boolean) {
         kSafeProvider.prefs.putDirect(KEY_AUTO_MUTE, enabled)
         _config.value = loadConfig()
     }
-
     override fun setAutoAnswerEnabled(enabled: Boolean) {
         kSafeProvider.prefs.putDirect(KEY_AUTO_ANSWER, enabled)
         _config.value = loadConfig()
@@ -108,12 +112,10 @@ class KSafeGeminiSettingsRepository(
         kSafeProvider.prefs.putDirect(KEY_AUTO_RECORD, enabled)
         _config.value = loadConfig()
     }
-
     override fun setRecordingDirUri(uri: String?) {
         kSafeProvider.prefs.putDirect(KEY_RECORDING_DIR, uri?.trim().orEmpty())
         _config.value = loadConfig()
     }
-
     private fun loadConfig(): GeminiConfig {
         val rawKey = readApiKey().orEmpty()
         val prefs = kSafeProvider.prefs
@@ -127,7 +129,11 @@ class KSafeGeminiSettingsRepository(
             modelId = prefs.getDirect(KEY_MODEL, GeminiConfig.DEFAULT_MODEL),
             thinkingLevel = prefs.getDirect(KEY_THINKING, GeminiConfig.DEFAULT_THINKING_LEVEL),
             voiceName = prefs.getDirect(KEY_VOICE, GeminiConfig.DEFAULT_VOICE),
-            systemPrompt = prefs.getDirect(KEY_PROMPT, GeminiConfig.DEFAULT_SYSTEM_PROMPT),
+            personalInstructions = prefs.getDirect(KEY_PERSONAL_INSTRUCTIONS, ""),
+            systemPrompt = prefs.getDirect(KEY_PROMPT, GeminiConfig.DEFAULT_SYSTEM_PROMPT).let {
+                if (it == GeminiConfig.LEGACY_SYSTEM_PROMPT) GeminiConfig.DEFAULT_SYSTEM_PROMPT else it
+            },
+            callReferenceIds = prefs.getDirect(KEY_CALL_REFERENCES, "").split(",").filter(String::isNotBlank).toSet(),
             monitorLocally = prefs.getDirect(KEY_MONITOR, false),
             autoMuteMic = prefs.getDirect(KEY_AUTO_MUTE, true),
             autoAnswerEnabled = prefs.getDirect(KEY_AUTO_ANSWER, false),
@@ -137,7 +143,6 @@ class KSafeGeminiSettingsRepository(
             recordingDirUri = prefs.getDirect(KEY_RECORDING_DIR, "").takeIf { it.isNotBlank() }
         )
     }
-
     private fun maskKey(key: String): String {
         if (key.isEmpty()) return ""
         return if (key.length <= 4) "••••" else "••••${key.takeLast(4)}"

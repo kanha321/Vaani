@@ -20,6 +20,7 @@ internal class AssistantConversation(
     private val state: MutableStateFlow<AssistantState>,
     directory: com.kanhaji.vaani.domain.assistant.ContactCandidates,
     stopListening: () -> Unit,
+    private val references: com.kanhaji.vaani.domain.library.SessionReferences,
     confirm: (com.kanhaji.vaani.domain.assistant.AssistantProposal, Int) -> String
 ) {
     var isOpen = true
@@ -32,14 +33,14 @@ internal class AssistantConversation(
     val proposals = AssistantProposals(clock, directory)
     private val turns = AssistantTurnHandler(proposals, state, confirm)
 
-    suspend fun run() = live.runSession(clock, { contacts.refresh() }, {
+    suspend fun run() = live.runSession(clock, references, { contacts.refresh() }, {
         state.update { it.copy(connection = AssistantConnection.READY) }
     }, ::disconnected, ::handle)
 
     fun submit(text: String) {
         interacting()
         val input = text.take(2000)
-        val preview = AssistantPrivacy.redact(input).trim()
+        val preview = AssistantPrivacy.maskPhoneNumbersForDisplay(input).trim()
         if (preview.isBlank()) return
         live.silence()
         live.enablePlayback()
@@ -84,7 +85,9 @@ internal class AssistantConversation(
             is GeminiServerEvent.ToolCall -> event.calls.forEach { call ->
                 receiving()
                 output.tool()
-                live.reply(call.id, call.name, turns.handle(call, contacts.contacts.value, event.calls.size == 1))
+                val result = if (call.name == com.kanhaji.vaani.domain.library.ReferenceLibrary.READ) references.read(call)
+                    else turns.handle(call, contacts.contacts.value, event.calls.size == 1)
+                if (isOpen) live.reply(call.id, call.name, result)
             }
             is GeminiServerEvent.ToolCallCancellation -> {
                 turns.interrupted()

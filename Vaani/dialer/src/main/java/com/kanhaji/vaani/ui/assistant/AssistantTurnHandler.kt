@@ -129,7 +129,7 @@ internal class AssistantTurnHandler(
         val details = when (p) {
             is AssistantProposal.Call -> p.goal.ifEmpty { "User will speak personally" }
             is AssistantProposal.Schedule -> with(p.draft) {
-                "$goal at ${Instant.ofEpochMilli(startsAt).atZone(ZoneId.of(zoneId))}, " +
+                "Task: $goal. Window to place the phone call: ${Instant.ofEpochMilli(startsAt).atZone(ZoneId.of(zoneId))} " +
                     "until ${Instant.ofEpochMilli(endsAt).atZone(ZoneId.of(zoneId))}; facts: $allowedInfo; finish: $endCondition"
             }
         }

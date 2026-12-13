@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.kanhaji.vaani.domain.PhoneNumberUtils
+import com.kanhaji.vaani.domain.assistant.AssistantPrivacy
 import com.kanhaji.vaani.domain.assistant.AssistantRecipient
 
 @Composable
@@ -66,9 +68,11 @@ internal fun AssistantLivePanel(
                     Text(label, style = MaterialTheme.typography.headlineMedium)
                 }
                 AnimatedVisibility(captions) { (state.partial.ifBlank { state.lines.lastOrNull()?.text.orEmpty() })
-                    .takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) } }
+                    .takeIf(String::isNotBlank)?.let {
+                        Text(AssistantPrivacy.maskPhoneNumbersForDisplay(it), style = MaterialTheme.typography.bodyLarge)
+                    } }
                 val target = state.proposal?.recipient?.number ?: state.dialedNumber
-                target?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
+                target?.let { Text(PhoneNumberUtils.maskPhoneNumber(it), style = MaterialTheme.typography.titleLarge) }
                 (state.proposal as? com.kanhaji.vaani.domain.assistant.AssistantProposal.Call)?.let {
                     Text(if (it.goal.isEmpty()) "You’ll speak" else it.goal)
                 }
@@ -78,7 +82,7 @@ internal fun AssistantLivePanel(
                 state.notice?.let { Text(it) }
                 state.choices.forEach { choice ->
                     OutlinedButton(onClick = { onChoice(choice) }, enabled = ready && !state.waiting) {
-                        Text("${choice.name} · ${choice.label} · ${choice.number}")
+                        Text("${choice.name} · ${choice.label} · ${PhoneNumberUtils.maskPhoneNumber(choice.number)}")
                     }
                 }
                 if (state.connection == AssistantConnection.NO_KEY) TextButton(onClick = onSettings) { Text("Open settings") }

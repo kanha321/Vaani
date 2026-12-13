@@ -40,7 +40,7 @@ internal object AssistantTools {
             "Request an immediate call. Use a device-issued recipientRef. Include goal when Vaani should speak. Set speaker to user and omit goal for a personal call.",
             emptyList(), listOf(RECIPIENT, GOAL, "speaker", "revision", "simOption")),
         Tool(SCHEDULE, "I can schedule a call for a particular time or after a delay and carry your task into that call.",
-            "Request a scheduled call. Provide delayMinutes as a whole-minute string or startLocal as YYYY-MM-DDTHH:MM. Include endLocal only for an explicit deadline.",
+            "Request a scheduled call. Provide delayMinutes as a whole-minute string or startLocal as YYYY-MM-DDTHH:MM. Use endLocal only for an explicit deadline to place the call. Put event times in the goal.",
             emptyList(), listOf(RECIPIENT, GOAL, DELAY, START, END, FINISH, "timeTurn", "facts", "revision", "simOption"))
     )
 

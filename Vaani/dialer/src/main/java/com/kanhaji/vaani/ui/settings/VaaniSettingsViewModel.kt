@@ -68,6 +68,8 @@ class VaaniSettingsViewModel(
         showVoiceDialog(false)
     }
 
+    fun savePersonalInstructions(prompt: String) = repository.updatePersonalInstructions(prompt)
+
     fun savePrompt(prompt: String) {
         repository.updateSystemPrompt(prompt)
     }

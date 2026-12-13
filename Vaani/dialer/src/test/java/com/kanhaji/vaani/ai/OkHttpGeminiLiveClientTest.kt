@@ -83,4 +83,26 @@ class OkHttpGeminiLiveClientTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+    @Test
+    fun goAway_withoutResumptionHandle_doesNotStartFreshCall() = runBlocking {
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                webSocket.send("""{"setupComplete":{}}""")
+                webSocket.send("""{"goAway":{"timeLeft":"30s"}}""")
+            }
+        }))
+        val client = OkHttpGeminiLiveClient(OkHttpClient(), realDispatchers, server.url("/ws").toString())
+        client.events.test {
+            val setup = GeminiSetupConfig("gemini-4-live", "MINIMAL", "Puck", "Be polite")
+            assertThat(client.connect("test-key", setup)).isEqualTo(DialerResult.Success(Unit))
+            assertThat(awaitItem()).isEqualTo(GeminiServerEvent.SetupComplete)
+            assertThat(awaitItem()).isEqualTo(GeminiServerEvent.GoAway("30s"))
+
+            assertThat(server.takeRequest(1, TimeUnit.SECONDS)).isNotNull()
+            assertThat(server.takeRequest(250, TimeUnit.MILLISECONDS)).isNull()
+            client.disconnect()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
 }

@@ -34,6 +34,7 @@ internal fun ScheduledCallsListScreen(
     viewModel: ScheduledCallsViewModel,
     onBack: () -> Unit,
     onCreate: () -> Unit,
+    onPractice: () -> Unit,
     onEdit: (ScheduledCall) -> Unit,
     onAllowExactAlarms: () -> Unit,
     onAllowNotifications: () -> Unit
@@ -56,6 +57,9 @@ internal fun ScheduledCallsListScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ScheduleOverviewCard()
+                    com.kanhaji.vaani.ui.components.VaaniOutlinedButton(onClick = onPractice) {
+                        androidx.compose.material3.Text("Practice call")
+                    }
                     ScheduleAccessCard(
                         needsExactAlarmAccess = availability.exactAlarms == false,
                         needsNotificationAccess = Build.VERSION.SDK_INT >= 33 && !notifications,

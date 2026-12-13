@@ -25,7 +25,7 @@ fun GeminiSettingsDialogs(
     if (state.showApiKeyDialog) {
         var keyDraft by remember { mutableStateOf("") }
         FormInputDialog(
-            title = "Vaani API Key",
+            title = "Gemini API Key",
             onSave = { viewModel.saveApiKey(keyDraft) },
             onDismiss = { viewModel.showApiKeyDialog(false) },
             primaryButtonText = "Save"

@@ -50,7 +50,7 @@ object GeminiProtocol {
                     config.outbound -> OutboundTools.declarations(config.turnTaking != null)
                     else -> GeminiLiveTools.buildToolsSetupArray(config.turnTaking != null)
                 }
-                put("tools", if (config.referenceLibrary) withLibraryTool(sessionTools) else sessionTools)
+                put("tools", CallContextTools.addTo(if (config.referenceLibrary) withLibraryTool(sessionTools) else sessionTools, config))
                 if (!config.personalAssistant) putJsonObject("inputAudioTranscription") {}
                 putJsonObject("outputAudioTranscription") {}
                 if (!config.personalAssistant) {

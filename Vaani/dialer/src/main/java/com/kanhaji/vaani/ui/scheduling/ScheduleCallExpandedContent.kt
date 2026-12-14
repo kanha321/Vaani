@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kanhaji.vaani.model.scheduling.CallTaskOrigin
 import com.kanhaji.vaani.model.scheduling.ScheduledCall
 import com.kanhaji.vaani.ui.components.VaaniOutlinedButton
 import com.kanhaji.vaani.ui.components.VaaniStatusPill
@@ -29,6 +30,20 @@ internal fun ScheduleCallExpandedContent(
     val history = remember(call.id) { viewModel.events(call.id) }
     val events by history.collectAsStateWithLifecycle(emptyList())
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        draft.taskStartAt?.let { start ->
+            val end = draft.taskEndAt?.let { " – " + formatScheduleTime(it, draft.zoneId) }.orEmpty()
+            ScheduleDetail("Time to discuss", formatScheduleTime(start, draft.zoneId) + end)
+        }
+        call.progress.retryAt?.let { ScheduleDetail("Next retry", formatScheduleTime(it, draft.zoneId)) }
+        if (call.status in com.kanhaji.vaani.domain.scheduling.ScheduledContinuation.waiting) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                VaaniOutlinedButton(onClick = { viewModel.markHandled(call) }, enabled = !working) { Text("Mark handled") }
+                VaaniOutlinedButton(onClick = onCancel, enabled = !working) { Text("Cancel task") }
+            }
+            if (call.origin == CallTaskOrigin.IMMEDIATE) {
+                VaaniOutlinedButton(onClick = onCallNow, enabled = !working) { Text("Retry with Vaani") }
+            }
+        }
         if (draft.allowedInfo.isNotBlank()) {
             ScheduleDetail("Facts Vaani may share", draft.allowedInfo)
         }
@@ -38,11 +53,13 @@ internal fun ScheduleCallExpandedContent(
         if (draft.voicemail.isNotBlank()) {
             ScheduleDetail("Voicemail", draft.voicemail)
         }
-        Text(
-            "${draft.maxAttempts} automated ${if (draft.maxAttempts == 1) "attempt" else "attempts"}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (call.origin == CallTaskOrigin.SCHEDULED) {
+            Text(
+                "${draft.maxAttempts} automated ${if (draft.maxAttempts == 1) "attempt" else "attempts"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (events.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("ACTIVITY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)

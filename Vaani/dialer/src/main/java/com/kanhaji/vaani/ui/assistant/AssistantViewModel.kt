@@ -7,6 +7,7 @@ import com.kanhaji.vaani.ai.assistant.AssistantSpeech
 import com.kanhaji.vaani.ai.assistant.AssistantSpeechResult
 import com.kanhaji.vaani.domain.*
 import com.kanhaji.vaani.domain.assistant.AssistantCallGateway
+import com.kanhaji.vaani.domain.assistant.submitConfirmedCall
 import com.kanhaji.vaani.domain.assistant.AssistantProposal
 import com.kanhaji.vaani.domain.assistant.AssistantRecipient
 import java.time.Clock
@@ -99,7 +100,6 @@ internal class AssistantViewModel(
     }
 
     fun speak() { conversation?.let { voice.listen(it, directory.hints()) } }
-
     fun interacting() { conversation?.interacting() }
 
     fun stopListening() = voice.stop()
@@ -128,7 +128,7 @@ internal class AssistantViewModel(
         closingForCall = viewModelScope.launch {
             closing?.join()
             if (!foreground || speech.locked()) return@launch
-            val failure = gateway.placeImmediate(pending.recipient.number, sim, pending.goal)
+            val failure = gateway.submitConfirmedCall(pending, sim)
             message(failure ?: "Call request sent to Android.")
         }
     }

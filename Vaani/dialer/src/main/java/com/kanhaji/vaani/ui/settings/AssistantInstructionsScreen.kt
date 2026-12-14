@@ -79,7 +79,14 @@ private fun InstructionEditorContent(
         Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp)) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (!personal) com.kanhaji.vaani.ui.library.CallReferencePreference()
+                if (!personal) {
+                    com.kanhaji.vaani.ui.library.CallReferencePreference()
+                    SettingsCardGroup {
+                        SettingsSwitchItem("Use previous call transcripts", state.config.usePreviousCallTranscripts,
+                            subtitle = "Let Vaani look up up to two redacted calls with the current caller.",
+                            onToggle = { viewModel.setPreviousCallTranscripts(!state.config.usePreviousCallTranscripts) })
+                    }
+                }
                 SettingsSection("Preferences", icon = Icons.Outlined.EditNote) {
                     SettingsCardGroup {
                         Text(

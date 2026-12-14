@@ -11,8 +11,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import com.kanhaji.vaani.design.SlidingActionButton
 import com.kanhaji.vaani.design.SuiteScrollScaffold
 import com.kanhaji.vaani.model.scheduling.ScheduledCall
+import com.kanhaji.vaani.model.scheduling.CallTaskOrigin
+import com.kanhaji.vaani.domain.scheduling.ScheduledVerification
+import kotlinx.coroutines.delay
 import com.kanhaji.vaani.ui.components.VaaniLoading
 
 @Composable
@@ -41,8 +46,21 @@ internal fun ScheduledCallsListScreen(
 ) {
     val list = rememberLazyListState()
     var expandedId by rememberSaveable(scheduleId) { mutableStateOf(scheduleId) }
+    val sections = remember(schedules) { groupTasks(schedules.orEmpty()) }
+    val linkedPosition = scheduleId?.let { taskListPosition(sections, it) }
+    LaunchedEffect(scheduleId, linkedPosition != null) {
+        linkedPosition?.let { list.scrollToItem(it) }
+    }
+    val targetDeadline = schedules.orEmpty().asSequence()
+        .filter { it.origin == CallTaskOrigin.IMMEDIATE }.mapNotNull(ScheduledVerification::deadline).minOrNull()
+    LaunchedEffect(targetDeadline) {
+        if (targetDeadline != null) {
+            delay((targetDeadline - System.currentTimeMillis()).coerceAtLeast(0L))
+            viewModel.refreshImmediateTasks()
+        }
+    }
     SuiteScrollScaffold(
-        title = "Scheduled calls",
+        title = "Tasks",
         showBack = true,
         onBack = onBack,
         expandedHeight = 144.dp,
@@ -56,7 +74,6 @@ internal fun ScheduledCallsListScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ScheduleOverviewCard()
                     com.kanhaji.vaani.ui.components.VaaniOutlinedButton(onClick = onPractice) {
                         androidx.compose.material3.Text("Practice call")
                     }
@@ -71,19 +88,22 @@ internal fun ScheduledCallsListScreen(
             }
             if (schedules == null) item { VaaniLoading("Loading schedules") }
             if (schedules?.isEmpty() == true) item { ScheduleEmptyState(onAdd = onCreate) }
-            schedules?.size?.takeIf { it > 0 }?.let { count ->
-                item { ScheduleListHeader(count) }
-            }
-            items(schedules.orEmpty(), key = { it.id }) { call ->
-                ScheduledCallCard(
-                    call = call,
-                    recipientName = contactNames[call.id],
-                    viewModel = viewModel,
-                    expanded = expandedId == call.id,
-                    working = working,
-                    onExpand = { expandedId = if (expandedId == call.id) null else call.id },
-                    onEdit = { onEdit(call) }
-                )
+            TaskSection.entries.forEach { section ->
+                val tasks = sections[section].orEmpty()
+                if (tasks.isNotEmpty()) {
+                    item(key = section.name) { ScheduleListHeader(section.title, tasks.size) }
+                    items(tasks, key = { it.id }) { call ->
+                        ScheduledCallCard(
+                            call = call,
+                            recipientName = contactNames[call.id],
+                            viewModel = viewModel,
+                            expanded = expandedId == call.id,
+                            working = working,
+                            onExpand = { expandedId = if (expandedId == call.id) null else call.id },
+                            onEdit = { onEdit(call) }
+                        )
+                    }
+                }
             }
             item { Column(Modifier.padding(bottom = 80.dp)) {} }
         }

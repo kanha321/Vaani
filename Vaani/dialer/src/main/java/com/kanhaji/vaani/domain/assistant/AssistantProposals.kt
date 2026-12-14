@@ -4,7 +4,6 @@ import com.kanhaji.vaani.domain.GeminiFunctionCall
 import com.kanhaji.vaani.model.Contact
 import com.kanhaji.vaani.model.scheduling.ScheduleDraft
 import java.time.Clock
-import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -34,7 +33,7 @@ internal class AssistantProposals(private val clock: Clock, val directory: Conta
     fun takeOverPending(): AssistantProposal.Call? {
         val call = pending as? AssistantProposal.Call ?: return null
         personalCall = true
-        return call.copy(goal = "").also { pending = it }
+        return call.copy(goal = "", allowedInfo = "", timing = null).also { pending = it }
     }
 
     private val seenCalls = mutableSetOf<String>()
@@ -70,8 +69,23 @@ internal class AssistantProposals(private val clock: Clock, val directory: Conta
         }
         val ref = field(AssistantTools.RECIPIENT)
         val recipient = (if (ref.isEmpty()) prior?.recipient else directory.get(ref)) ?: return "Use the device-selected recipient or resolve a contact by name."
+        fun timing(goal: String, old: AssistantTaskTiming?, requireRelativeConfirmation: Boolean = true) = resolveAssistantTaskTiming(
+            goal, field("taskTimeText"), field("taskStartLocal"), field("taskEndLocal"), old, clock.zone,
+            anchors[provided("taskTimeTurn").ifBlank { unresolved.taskTimeTurn.orEmpty() }] ?: requestedAt,
+            requireRelativeConfirmation
+        )
         pending = when (call.name) {
-            AssistantTools.CALL -> AssistantProposal.Call(call.id, recipient, if (personalCall || field("speaker") == "user") "" else AssistantPrivacy.redact(field(AssistantTools.GOAL)).take(2000).ifBlank { (prior as? AssistantProposal.Call)?.goal.orEmpty() })
+            AssistantTools.CALL -> {
+                val old = prior as? AssistantProposal.Call
+                val goal = if (personalCall || field("speaker") == "user") "" else
+                    AssistantPrivacy.redact(field(AssistantTools.GOAL)).take(2000).ifBlank { old?.goal.orEmpty() }
+                val taskTime = if (goal.isBlank()) null else timing(goal, old?.timing, requireRelativeConfirmation = false).getOrElse { return it.message.orEmpty() }
+                AssistantProposal.Call(call.id, recipient, goal,
+                    allowedInfo = AssistantPrivacy.redact(field("facts")).ifBlank { old?.allowedInfo.orEmpty() },
+                    endCondition = AssistantPrivacy.redact(field(AssistantTools.FINISH)).take(2000)
+                        .ifBlank { old?.endCondition ?: "Finish when the requested task is complete." },
+                    zoneId = clock.zone.id, timing = taskTime)
+            }
             AssistantTools.SCHEDULE -> {
                 if (personalCall) return "The user wants to speak personally. Ask whether to place a personal call now."
                 val old = (prior as? AssistantProposal.Schedule)?.draft
@@ -96,11 +110,14 @@ internal class AssistantProposals(private val clock: Clock, val directory: Conta
                 if (end == null || start <= clock.millis() || end <= start || goal.length !in 1..2000) {
                     return "Ask for a valid future time and the call task."
                 }
+                val taskTime = timing(goal, old?.assistantTiming()).getOrElse { return it.message.orEmpty() }
                 explicitDeadline = deadline.isNotBlank() || (old != null && explicitDeadline)
                 AssistantProposal.Schedule(call.id, recipient, ScheduleDraft(
                     number = recipient.number, subscriptionId = -1, startsAt = start, endsAt = end,
                     zoneId = clock.zone.id, goal = goal, allowedInfo = AssistantPrivacy.redact(field("facts")).ifBlank { old?.allowedInfo.orEmpty() }, endCondition = AssistantPrivacy.redact(field(AssistantTools.FINISH)).take(2000).ifBlank { old?.endCondition ?: "Finish once the stated task is complete." },
-                    voicemail = "", maxAttempts = 1, overrideQuietHours = false
+                    voicemail = "", maxAttempts = 1, overrideQuietHours = false,
+                    taskTimeText = taskTime?.wording,
+                    taskStartAt = taskTime?.startAt, taskEndAt = taskTime?.endAt
                 ))
             }
             else -> return "Unsupported tool."
@@ -108,7 +125,7 @@ internal class AssistantProposals(private val clock: Clock, val directory: Conta
         unresolved.clear()
         allowReplacement = false
         directory.choices = emptyList()
-        return "Read back the recipient, task and timing. Ask for spoken confirmation. No action has been taken."
+        return "Read back the recipient, task and timing. Read back any confirmed meeting date and time separately from the dial window. Ask for spoken confirmation. No action has been taken."
     }
 
     fun resetReview() {
@@ -125,8 +142,5 @@ internal class AssistantProposals(private val clock: Clock, val directory: Conta
         if (pending?.id in ids) pending = null
     }
 
-    private fun epoch(value: String): Long? = runCatching {
-        val time = LocalDateTime.parse(value)
-        time.toInstant(clock.zone.rules.getValidOffsets(time).single()).toEpochMilli()
-    }.getOrNull()
+    private fun epoch(value: String): Long? = com.kanhaji.vaani.domain.scheduling.TaskTime.resolve(value, clock.zone)
 }

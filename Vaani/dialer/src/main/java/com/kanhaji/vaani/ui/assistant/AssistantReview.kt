@@ -33,6 +33,7 @@ internal fun AssistantReview(state: AssistantState, assistant: AssistantViewMode
                             Text(proposal.recipient.name)
                             Text(PhoneNumberUtils.maskPhoneNumber(proposal.recipient.number))
                             Text(proposal.goal.ifBlank { "You’ll speak" })
+                            if (proposal.goal.isNotBlank()) proposal.timing?.let { Text(it.describe(proposal.zoneId).trim()) }
                             if (state.sims.isEmpty()) Text("Allow phone access to select a SIM.")
                             when (state.sims.size) {
                                 1 -> Text("Using ${state.sims.single().label}")

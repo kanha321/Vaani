@@ -68,6 +68,10 @@ class AndroidCallController(
         )
     }
 
+    override suspend fun answerForVaani(callId: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+        InCallBridgeRegistry.activeBridge?.answerForVaani(callId) ?: false
+    }
+
     override fun answer() {
         InCallBridgeRegistry.activeBridge?.answer()
     }

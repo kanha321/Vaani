@@ -140,6 +140,21 @@ class AssistantProposalsTest {
     }
 
     @Test
+    fun handle_immediateTaskWithConfirmedTime_keepsItsAbsoluteDateAndOriginalWording() {
+        proposals.beginUserTurn("Call now to ask if tomorrow at four works.")
+        val recipient = proposals.useDirectNumber(number)!!
+
+        proposals.handle(tool("1", AssistantTools.CALL, AssistantTools.RECIPIENT to recipient.ref,
+            AssistantTools.GOAL to "Ask if tomorrow at four works", "taskTimeText" to "tomorrow at four",
+            "taskStartLocal" to "2026-12-12T16:00"), emptyList())
+
+        val call = proposals.take("1") as AssistantProposal.Call
+        assertThat(call.timing?.wording).isEqualTo("tomorrow at four")
+        assertThat(call.timing?.startAt).isEqualTo(Instant.parse("2026-12-12T10:30:00Z").toEpochMilli())
+        assertThat(call.zoneId).isEqualTo("Asia/Kolkata")
+    }
+
+    @Test
     fun takeOverPending_afterTaskReview_switchesToPersonalDial() {
         val recipient = proposals.useDirectNumber("98743987")!!
         proposals.handle(tool("1", AssistantTools.CALL, AssistantTools.RECIPIENT to recipient.ref,

@@ -10,7 +10,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
 /** Coordinates Gemini Live connection, call answer pre-connect, mute state, and transcripts. */
-class AiCallSessionOrchestrator(
+class AiCallSessionOrchestrator internal constructor(
     private val callController: CallController,
     private val settingsRepository: GeminiSettingsRepository,
     audioBridge: CallAudioBridge,
@@ -23,7 +23,8 @@ class AiCallSessionOrchestrator(
     recorderCoordinator: CallRecorderCoordinator? = null,
     private val callReferences: suspend (GeminiConfig) -> com.kanhaji.vaani.domain.library.CallReferences = {
         com.kanhaji.vaani.domain.library.SessionReferences(emptyList())
-    }
+    },
+    private val contextFactory: LiveCallContextFactory? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
     private val persistScope = CoroutineScope(SupervisorJob() + dispatchers.io)
@@ -31,19 +32,21 @@ class AiCallSessionOrchestrator(
     private val transcriptLogger = TranscriptTurnLogger(logger)
     private val _state = MutableStateFlow(AiCallSessionState())
     val state: StateFlow<AiCallSessionState> = _state.asStateFlow()
-
     private val sessionGen = AtomicLong(0L)
     private val nextTranscriptId = AtomicLong(1L)
     @Volatile private var sessionJob: Job? = null
     @Volatile private var currentCall: ActiveCallState? = null
+    @Volatile private var transcriptNumber: String? = null
     @Volatile private var startedAtMs: Long = 0L
     @Volatile private var endedByGemini: Boolean = false
     private val sessionPersisted = AtomicBoolean(true)
 
     internal fun answerWithGemini(call: ActiveCallState, activation: CallActivation = CallActivation.Delegated) = launchSession(call, AiCallStatus.PREPARING) { gen, key, cfg ->
+        val actual = contextFactory?.answerActivation(call, activation) ?: activation
         val references = callReferences(cfg)
-        val connectJob = CoroutineScope(currentCoroutineContext()).async { geminiClient.connect(key, activation.liveSetup(cfg, references, call)) }
-        callController.answer()
+        val context = context(call, actual, cfg, gen)
+        if (sessionGen.get() != gen || !callController.answerForVaani(call.callId)) return@launchSession
+        val connectJob = CoroutineScope(currentCoroutineContext()).async { geminiClient.connect(key, context.setup(references)) }
         val live = withTimeoutOrNull(10_000L) {
             callController.callState.first { it == null || it.phase == ActiveCallPhase.ACTIVE || it.phase == ActiveCallPhase.DISCONNECTED }
         }
@@ -51,27 +54,24 @@ class AiCallSessionOrchestrator(
         currentCall = live
         when (val result = connectJob.await()) {
             is DialerResult.Failure -> setError(gen, call.callId, result.error.toUserMessage())
-            is DialerResult.Success -> runRelay(gen, live, cfg, activation, references)
+            is DialerResult.Success -> runRelay(gen, live, cfg, actual, references, context)
         }
     }
-
     internal fun startOnActiveCall(call: ActiveCallState, activation: CallActivation = CallActivation.Handoff) = launchSession(call, AiCallStatus.CONNECTING) { gen, key, cfg ->
         val references = callReferences(cfg)
-        when (val result = geminiClient.connect(key, activation.liveSetup(cfg, references, call))) {
+        val context = context(call, activation, cfg, gen)
+        when (val result = geminiClient.connect(key, context.setup(references))) {
             is DialerResult.Failure -> setError(gen, call.callId, result.error.toUserMessage())
             is DialerResult.Success -> if (callController.callState.value?.let { it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE } == true) {
-                runRelay(gen, call, cfg, activation, references)
+                runRelay(gen, call, cfg, activation, references, context)
             } else Unit
         }
     }
-
     fun toggleLocalMonitor() {
         val next = !_state.value.localMonitorEnabled
         localMonitor.setEnabled(next); _state.update { it.copy(localMonitorEnabled = next) }
     }
-
     fun clearError() { _state.update { if (it.status == AiCallStatus.ERROR) AiCallSessionState() else it } }
-
     fun stopSession() {
         sessionGen.incrementAndGet()
         finalizeTranscriptSession()
@@ -93,13 +93,14 @@ class AiCallSessionOrchestrator(
         val voice = config.voiceName.takeIf { it in GeminiConfig.PRESET_VOICES } ?: "other"
         logger.d("VaaniTiming", "profile=1 model=$model voice=$voice silenceMs=${com.kanhaji.vaani.dialer.BuildConfig.CALL_SILENCE_MS}")
         transcriptLogger.reset()
-        currentCall = call; startedAtMs = clockMs(); endedByGemini = false; sessionPersisted.set(false)
+        currentCall = call; transcriptNumber = contextFactory?.verifiedNumber(call.callId)
+        startedAtMs = clockMs(); endedByGemini = false; sessionPersisted.set(false)
         _state.value = AiCallSessionState(initialStatus, call.callId, config.monitorLocally)
         sessionJob = scope.launch {
             prevJob?.cancelAndJoin()
             try { block(gen, apiKey, config) } finally {
                 withContext(NonCancellable) {
-                    finalizeTranscriptSession()
+                    if (sessionGen.get() == gen) finalizeTranscriptSession()
                     geminiClient.disconnect()
                     if (sessionGen.get() == gen && _state.value.status != AiCallStatus.ERROR) _state.value = AiCallSessionState()
                 }
@@ -107,9 +108,16 @@ class AiCallSessionOrchestrator(
         }
     }
 
-    private suspend fun runRelay(gen: Long, call: ActiveCallState, cfg: GeminiConfig, activation: CallActivation, references: com.kanhaji.vaani.domain.library.CallReferences) =
+    private fun context(call: ActiveCallState, activation: CallActivation, config: GeminiConfig, gen: Long): LiveCallContext =
+        contextFactory?.create(call, activation, config) {
+            sessionGen.get() == gen && callController.callState.value?.let {
+                it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE
+            } == true
+        } ?: LiveCallContext(call, activation, config, false)
+
+    private suspend fun runRelay(gen: Long, call: ActiveCallState, cfg: GeminiConfig, activation: CallActivation, references: com.kanhaji.vaani.domain.library.CallReferences, context: LiveCallContext) =
         relay.runBridgeLoop(
-            activation = activation, references = references, call = call, autoMuteMic = cfg.autoMuteMic, monitorLocally = _state.value.localMonitorEnabled,
+            activation = activation, references = references, context = context, call = call, autoMuteMic = cfg.autoMuteMic, monitorLocally = _state.value.localMonitorEnabled,
             isCurrentSession = { sessionGen.get() == gen },
             onStatus = { status -> if (sessionGen.get() == gen) _state.update { it.copy(status = status) } },
             onTranscript = ::appendTranscript,
@@ -129,7 +137,9 @@ class AiCallSessionOrchestrator(
         val entries = _state.value.transcripts
         transcriptLogger.flushAll(entries)
         if (!sessionPersisted.compareAndSet(false, true)) return
-        val saved = transcriptLogger.buildSavedSession(currentCall, startedAtMs, clockMs(), endedByGemini, entries) ?: return
+        val number = currentCall?.callId?.let { contextFactory?.historyNumber(it) }?.takeIf { it == transcriptNumber }
+        val saved = transcriptLogger.buildSavedSession(currentCall, startedAtMs, clockMs(), endedByGemini,
+            entries, number, verifiedHistoryScope = contextFactory != null) ?: return
         persistScope.launch { transcriptRepository.saveSession(saved) }
     }
 

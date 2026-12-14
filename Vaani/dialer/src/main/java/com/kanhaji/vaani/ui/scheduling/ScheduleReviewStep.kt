@@ -40,6 +40,10 @@ internal fun ScheduleReviewStep(
                 Text("Until ${formatScheduleTime(draft.endsAt, draft.zoneId)}", style = MaterialTheme.typography.bodySmall)
                 Text("Goal", style = MaterialTheme.typography.labelLarge)
                 Text(draft.goal, style = MaterialTheme.typography.bodyMedium)
+                draft.taskStartAt?.let { start ->
+                    val end = draft.taskEndAt?.let { " – " + formatScheduleTime(it, draft.zoneId) }.orEmpty()
+                    Text("Time to discuss · ${formatScheduleTime(start, draft.zoneId)}$end")
+                }
                 Text(
                     "Saving authorizes one automatic call within this window.",
                     style = MaterialTheme.typography.bodySmall,

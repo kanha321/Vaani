@@ -25,6 +25,11 @@ interface CallController {
     val availableSims: StateFlow<List<SimAccount>>
     fun refreshSims()
     fun placeCall(number: String, simId: String? = null): DialerResult<Unit>
+    suspend fun answerForVaani(callId: String): Boolean {
+        if (callState.value?.callId != callId) return false
+        answer()
+        return true
+    }
     fun answer()
     fun rejectOrDisconnect()
     fun toggleMute()

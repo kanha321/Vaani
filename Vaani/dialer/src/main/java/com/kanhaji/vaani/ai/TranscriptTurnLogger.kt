@@ -36,7 +36,9 @@ internal class TranscriptTurnLogger(
         startedAtMs: Long,
         endedAtMs: Long,
         endedByGemini: Boolean,
-        entries: List<TranscriptEntry>
+        entries: List<TranscriptEntry>,
+        verifiedPartyNumber: String? = null,
+        verifiedHistoryScope: Boolean? = null
     ): SavedCallTranscript? {
         if (call == null || entries.isEmpty()) return null
         return SavedCallTranscript(
@@ -47,7 +49,9 @@ internal class TranscriptTurnLogger(
             startedAtMs = startedAtMs,
             endedAtMs = maxOf(startedAtMs, endedAtMs),
             endedByGemini = endedByGemini,
-            lines = entries.map { it.toSavedLine() }
+            lines = entries.map { it.toSavedLine() },
+            verifiedPartyNumber = verifiedPartyNumber,
+            verifiedHistoryScope = verifiedHistoryScope
         )
     }
 
@@ -63,7 +67,7 @@ internal class TranscriptTurnLogger(
             lastLoggedLength = entry.text.length
         }
         if (delta.isNotEmpty()) {
-            logger.d(VaaniConstants.TAG_GEMINI, "[TRANSCRIPT][${entry.speaker.name}] $delta")
+            logger.d(VaaniConstants.TAG_GEMINI, "transcript speaker=${entry.speaker.name} characters=${delta.length}")
         }
     }
 }

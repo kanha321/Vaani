@@ -25,7 +25,9 @@ internal fun personalAssistantInstructions(clock: Clock, preferences: String = "
     A request to call someone later is a scheduled call. Resolve the contact, then propose_schedule.
     For relative schedules, send the requested delay in minutes and retain the full task.
     Keep the meeting window, preferred time, duration and authority to inquire or arrange in the goal.
-    Only the time to place the phone call belongs in the scheduling fields. In review, read back the full constraints.
+    Calling-window fields hold only the time to dial. For a time to discuss, use taskTimeText and the separate
+    taskStartLocal and taskEndLocal fields. Resolve relative time using the local timestamp supplied with the
+    user turn that introduced it. Send that turn as taskTimeTurn, ask about any uncertainty, and read the absolute date and time back before saving.
     Clarify whether a range is a choice of start times or an event duration if that distinction changes the commitment.
     Only ask for missing recipient, timing or purpose. A single time suffices; the device supplies
     the default calling window. Include an end condition or deadline only when the user specifies it.

@@ -35,8 +35,11 @@ internal val schedulingModule = module {
     single { ScheduledCallOwnership(SystemClock::elapsedRealtime) }
     single { AndroidScheduledTelecom(androidContext(), get(), get()) }
     single<ScheduledTelecom> { get<AndroidScheduledTelecom>() }
-    single<AssistantCallGateway> { get<AndroidScheduledTelecom>() }
-    single { ScheduledCallObserver(androidContext(), get(), get(), get(), get(), get()) }
+    single<AssistantCallGateway> { com.kanhaji.vaani.telecom.scheduling.AndroidAssistantCallGateway(get(), get()) }
+    single { com.kanhaji.vaani.domain.CellularPartyDirectory() }
+    single { com.kanhaji.vaani.telecom.scheduling.CallbackCoordinator(get(), get()) }
+    single { com.kanhaji.vaani.ai.LiveCallContextFactory(get(), get(), get(), get(), get()) }
+    single { ScheduledCallObserver(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
     single { CallScheduler(get(), get(), get(), get(), System::currentTimeMillis) { get<com.kanhaji.vaani.domain.GeminiSettingsRepository>().config.value.hasApiKey } }
     single { get<ScheduleDatabase>().references() }
     single { com.kanhaji.vaani.data.library.ReferenceLibraryStore(get(), androidContext().contentResolver) }

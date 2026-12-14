@@ -57,14 +57,25 @@ private enum class PracticeMode(val label: String, val outbound: Boolean = false
     IMMEDIATE("Immediate outgoing call", true),
     DELEGATED("Answer with Vaani"),
     UNANSWERED("Automatic answer"),
-    HANDOFF("Handoff during a call");
+    HANDOFF("Handoff during a call"),
+    CALLBACK("Callback about one task", true),
+    MULTIPLE_CALLBACK("Callback about several tasks", true);
 
     fun activation(draft: ScheduleDraft): CallActivation = when (this) {
         SCHEDULED -> CallActivation.Scheduled(draft)
-        IMMEDIATE -> CallActivation.Immediate(draft)
+        IMMEDIATE -> CallActivation.Immediate(draft, taskId = 1, revision = 1)
         DELEGATED -> CallActivation.Delegated
         UNANSWERED -> CallActivation.Unanswered
         HANDOFF -> CallActivation.Handoff
+        CALLBACK, MULTIPLE_CALLBACK -> CallActivation.Callback(buildList {
+            val status = com.kanhaji.vaani.model.scheduling.ScheduleStatus.WAITING_CALLBACK
+            add(com.kanhaji.vaani.model.scheduling.ScheduledCall(1, 1, draft, status))
+            if (this@PracticeMode == MULTIPLE_CALLBACK) {
+                add(com.kanhaji.vaani.model.scheduling.ScheduledCall(2, 1,
+                    draft.copy(goal = "Ask when the parcel will be delivered.", allowedInfo = "", taskStartAt = null,
+                        taskEndAt = null, taskTimeText = null), status))
+            }
+        })
     }
 }
 

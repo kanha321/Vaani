@@ -25,7 +25,7 @@ internal fun DialerTopBarActions() {
         Icon(Icons.Outlined.Description, contentDescription = "AI transcripts")
     }
     IconButton(onClick = rememberHapticClick { navigator.navigate(ScheduledCallsNavScreen()) }) {
-        Icon(Icons.Outlined.Schedule, contentDescription = "Scheduled calls")
+        Icon(Icons.Outlined.Schedule, contentDescription = "Tasks")
     }
     IconButton(onClick = rememberHapticClick { navigator.navigate(SettingsNavScreen) }) {
         Icon(Icons.Outlined.Settings, contentDescription = "Settings")

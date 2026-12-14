@@ -53,7 +53,7 @@ internal class ScheduledCallsViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            _feedback.value = "Could not refresh scheduled calls."
+            _feedback.value = "Could not refresh tasks."
         }
     }
 
@@ -65,6 +65,21 @@ internal class ScheduledCallsViewModel(
 
     fun cancel(call: ScheduledCall) = runAction {
         scheduler.cancel(call.id, call.revision)
+        null
+    }
+
+    suspend fun refreshImmediateTasks() {
+        try {
+            withContext(Dispatchers.IO) { scheduler.refreshImmediateTasks() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _feedback.value = "Could not refresh immediate tasks."
+        }
+    }
+
+    fun markHandled(call: ScheduledCall) = runAction {
+        scheduler.continuation.closeByUser(call.id, call.revision)
         null
     }
 

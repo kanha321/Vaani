@@ -30,6 +30,7 @@ internal fun ScheduleGoalStep(draft: ScheduleDraft, onDraftChange: (ScheduleDraf
         ScheduleEditorSection("What should Vaani do?", Icons.Outlined.AutoAwesome) {
             Text("The suggested goal is ready to use or change.", style = MaterialTheme.typography.bodySmall)
             ScheduleField("Call goal", draft.goal, { onDraftChange(draft.copy(goal = it)) }, minLines = 3)
+            ScheduleTaskTimeField(draft, onDraftChange)
             VaaniOutlinedButton(onClick = { showDetails = !showDetails }) {
                 Text(if (showDetails) "Hide optional details" else "Add optional details")
             }

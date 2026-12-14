@@ -10,8 +10,7 @@ internal data class PendingScheduledDial(
     val id: Long,
     val revision: Long,
     val identity: ScheduledCallIdentity,
-    val expiresAt: Long,
-    val immediateDraft: com.kanhaji.vaani.model.scheduling.ScheduleDraft? = null
+    val expiresAt: Long
 )
 
 internal class ScheduledCallOwnership(private val elapsedTime: () -> Long) {
@@ -21,8 +20,8 @@ internal class ScheduledCallOwnership(private val elapsedTime: () -> Long) {
     fun awaitingTelecom(): Boolean = pending?.let { elapsedTime() < it.expiresAt } == true
 
     @Synchronized
-    fun register(id: Long, revision: Long, identity: ScheduledCallIdentity, immediateDraft: com.kanhaji.vaani.model.scheduling.ScheduleDraft? = null) {
-        pending = PendingScheduledDial(id, revision, identity, elapsedTime() + 15_000, immediateDraft)
+    fun register(id: Long, revision: Long, identity: ScheduledCallIdentity) {
+        pending = PendingScheduledDial(id, revision, identity, elapsedTime() + 15_000)
     }
 
     @Synchronized

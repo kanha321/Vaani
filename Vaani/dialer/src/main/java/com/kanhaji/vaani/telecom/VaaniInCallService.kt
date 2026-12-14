@@ -32,21 +32,7 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
     private val outcomes: CallOutcomeObserver by inject()
     private val audioMapper = InCallAudioMapper()
     private lateinit var coordinator: InCallSessionCoordinator
-    private val callCallback = object : Call.Callback() {
-        override fun onStateChanged(call: Call, state: Int) {
-            outcomes.update(call)
-            coordinator.recordConnectTimeIfActive(call)
-            coordinator.syncStateAndForeground()
-        }
-        override fun onDetailsChanged(call: Call, details: Call.Details) {
-            coordinator.syncStateAndForeground()
-            scheduledCalls.onDetails(details)
-        }
-        override fun onCallDestroyed(call: Call) {
-            coordinator.clearCall(call)
-            coordinator.syncStateAndForeground()
-        }
-    }
+    private val callCallback by lazy { TelecomLifecycleCallback(outcomes, scheduledCalls, coordinator) }
 
     override fun onCreate() {
         super.onCreate()
@@ -86,13 +72,14 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
         call.registerCallback(callCallback)
         outcomes.update(call)
         coordinator.recordConnectTimeIfActive(call)
+        scheduledCalls.onState(call)
         coordinator.syncStateAndForeground()
-        scheduledCalls.onDetails(call.details)
         coordinator.launchUiIfNeeded(call, InCallActivity::class.java)
     }
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        scheduledCalls.onRemoved(call)
         outcomes.removed(call)
         call.unregisterCallback(callCallback)
         coordinator.clearCall(call)
@@ -130,6 +117,15 @@ class VaaniInCallService : InCallService(), InCallServiceBridge {
     }
 
     override fun answer() = coordinator.answerCall()
+
+    override fun answerForVaani(callId: String): Boolean {
+        val call = calls.firstOrNull {
+            "call_${it.details.creationTimeMillis}" == callId && InCallStateMapper.callStateOf(it) == Call.STATE_RINGING
+        } ?: return false
+        scheduledCalls.markVaaniAnswer(callId)
+        call.answer(android.telecom.VideoProfile.STATE_AUDIO_ONLY)
+        return true
+    }
     override fun rejectOrDisconnect() = coordinator.rejectOrDisconnect()
 
     override fun applyMuted(muted: Boolean) {

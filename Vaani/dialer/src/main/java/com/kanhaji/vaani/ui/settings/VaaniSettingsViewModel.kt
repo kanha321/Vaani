@@ -68,6 +68,8 @@ class VaaniSettingsViewModel(
         showVoiceDialog(false)
     }
 
+    fun setPreviousCallTranscripts(enabled: Boolean) = repository.setUsePreviousCallTranscripts(enabled)
+
     fun savePersonalInstructions(prompt: String) = repository.updatePersonalInstructions(prompt)
 
     fun savePrompt(prompt: String) {

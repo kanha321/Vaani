@@ -50,17 +50,23 @@ This document describes capabilities implemented in the Vaani suite. It covers t
 - Provides a recordings library with playback, older-item loading, per-recording deletion with Undo, and a confirmed option to delete all saved audio.
 - Saves AI call transcripts to a transcript history after calls end. Entries show the contact or number, time, duration, and turn count; users can expand them to read the speaker turns, delete entries with Undo, or clear all transcripts.
 
-### Scheduled calls
+### Tasks and scheduled calls
 
 - Creates and edits scheduled calls through a four-step flow: choose a contact, set the call window, define the goal, and review the schedule. The flow has its own back stack; backing out of its first step returns to the schedule list.
 - Searches contacts by name and offers fuzzy contact suggestions rather than requiring the user to type a number. The user chooses among a contact's phone numbers when needed.
 - Uses localized date/time selection and sensible defaults, including a start time, a 10-minute window, a goal, an end condition, and one attempt. Optional details can be skipped. A SIM is selected automatically when only one is available; a choice is shown when multiple SIMs are available.
 - For flexible arrangements, Vaani opens with the purpose and an open question about the recipient’s preference, holds the flexible range for later, offers one suitable time if invited, and gives the authorized range when asked or when the first suggestion falls through. The user reviews the full task before dialing.
-- Practice call in Scheduled calls can rehearse scheduled and immediate outbound calls, incoming answers, auto-answer, and handoff. It uses the same Live conversation setup, opening, turn handling, tools, and opted-in references as cellular calls. It uses the handset microphone and speaker, simulates ending the call, and saves the received transcript locally.
+- Practice call in Tasks can rehearse scheduled and immediate outbound calls, incoming answers, auto-answer, and handoff. It uses the same Live conversation setup, opening, turn handling, tools, and opted-in references as cellular calls. It uses the handset microphone and speaker, simulates ending the call, and saves the received transcript locally.
 - Shows the resolved contact name, schedule status, time window, goal preview, and attempt history. The user can edit or cancel a schedule, inspect its generated task prompt, or start a due call manually.
 - Can authorize an automatic call in the saved time window. It uses Android's exact-alarm and notification capabilities for scheduling and reminders. When Telecom verifies an outgoing attempt, Vaani Live receives the saved goal, allowed facts, and end condition.
 - Lets the user set allowed facts, end conditions, voicemail instructions, and an attempt limit from one to three. Exact-alarm access and a configured Gemini key are required to save a schedule.
 - Provides a microphone-based rehearsal of the task prompt before a schedule is saved.
+
+- A verified unanswered scheduled call retries after 15 minutes when the dialing window and attempt limit allow. Busy, failed, and other unsuccessful connections keep the task available for a callback without expiring. When an unanswered call has no eligible retry, it also waits for a callback. Tasks shows the retry time and lets the user close or cancel a waiting task.
+- vDialer matches callback numbers locally. If the owner answers, it closes the single matching task or asks which task the owner handled. If the existing auto-answer settings allow Vaani to pick up, she confirms the callback and resumes the task. With multiple tasks, she asks for the topic before retrieving one.
+- Task dates and meeting windows are saved separately from dialing times. A confirmed date keeps its original time zone when a callback arrives days later.
+
+- A confirmed **Call now** request with a goal is saved before dialing. If it cannot connect or ends without a recorded outcome, it stays in **Tasks → Waiting for callback**. It has no expiry or automatic retry. **Retry with Vaani** calls again only after the user confirms and keeps the same task.
 
 ### Vaani Live for calls
 
@@ -71,6 +77,8 @@ This document describes capabilities implemented in the Vaani suite. It covers t
 - Shows a live caller/Vaani transcript, surfaces connection and audio errors, and stops the AI session cleanly when the call ends or the user takes over.
 - Can hand off to a saved scheduled-call goal or an immediate task. For outgoing tasks and handoffs, Vaani listens first and can wait for a pause or silence before speaking.
 - Limits phone-number context sent for call assistance: numbers longer than four digits are reduced to their last four digits; shorter numbers and display names containing digits are omitted.
+
+- Call handling has an optional **Use previous call transcripts** setting. During an eligible cellular call, Vaani can retrieve redacted excerpts from up to two completed calls with the active number. The device matches the number locally and the tool accepts no caller identity.
 
 ### Personal Vaani Assistant
 

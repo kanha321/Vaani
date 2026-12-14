@@ -1,29 +1,11 @@
 package com.kanhaji.vaani.domain.scheduling
 
+import com.kanhaji.vaani.model.scheduling.CallTaskOrigin
 import com.kanhaji.vaani.model.scheduling.ScheduleDraft
 import com.kanhaji.vaani.model.scheduling.ScheduleStatus
 import com.kanhaji.vaani.model.scheduling.ScheduledCall
-import com.kanhaji.vaani.model.scheduling.ScheduledSim
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-internal interface ScheduleAlarms {
-    fun hasAccess(): Boolean
-    fun register(call: ScheduledCall, at: Long): Boolean
-    fun cancel(call: ScheduledCall)
-}
-
-internal interface ScheduleAlerts {
-    fun show(call: ScheduledCall)
-    fun clear(id: Long)
-}
-
-internal interface ScheduledTelecom {
-    fun availableSims(): List<ScheduledSim>
-    fun normalizeNumber(number: String, subscriptionId: Int): String?
-    fun checkReady(call: ScheduledCall): String?
-    fun place(call: ScheduledCall): String?
-}
 
 internal class CallScheduler(
     private val store: ScheduledCallStore,
@@ -35,14 +17,16 @@ internal class CallScheduler(
 ) {
     private val mutex = Mutex()
 
+    private val verification = ScheduledVerification(store, alarms, alerts)
+    private val immediate = ImmediateCallTasks(store, telecom, verification, now, hasGeminiKey)
+    val continuation = ScheduledContinuation(store, alarms, now, mutex)
     val schedules = store.schedules
     fun events(id: Long) = store.events(id)
     fun availableSims() = telecom.availableSims()
     fun hasAlarmAccess() = alarms.hasAccess()
-
     suspend fun save(id: Long?, revision: Long?, draft: ScheduleDraft): String? = mutex.withLock {
         if (!hasGeminiKey()) return "Add a Gemini API key in Settings before scheduling a call."
-        if (!alarms.hasAccess()) return "Allow exact alarms in Scheduled calls before saving."
+        if (!alarms.hasAccess()) return "Allow exact alarms in Tasks before saving a scheduled call."
         if (telecom.availableSims().none { it.subscriptionId == draft.subscriptionId }) {
             return "Choose an available calling SIM."
         }
@@ -58,35 +42,45 @@ internal class CallScheduler(
         reconcileCall(saved, time)
         null
     }
-
     suspend fun cancel(id: Long, revision: Long) = mutex.withLock {
         val call = store.get(id) ?: return@withLock
-        if (call.revision != revision || call.status !in openStatuses) return@withLock
+        if (call.revision != revision || call.status !in openStatuses + ScheduledContinuation.waiting) return@withLock
         if (store.transition(call, ScheduleStatus.CANCELLED, now())) {
             alarms.cancel(call)
             alerts.clear(id)
         }
     }
 
-    suspend fun reconcile() = mutex.withLock {
-        val time = now()
-        store.openSchedules().forEach { reconcileCall(it, time) }
+    suspend fun reconcile() {
+        continuation.recoverFailedAttempts()
+        if (telecom.hasActiveCalls() == false) continuation.recoverOrphans()
+        mutex.withLock {
+            immediate.recover(null)
+            store.openSchedules().forEach { reconcileCall(it, now()) }
+        }
     }
-
     suspend fun onAlarm(id: Long, revision: Long) = mutex.withLock {
         val call = store.get(id) ?: return@withLock
-        if (call.revision == revision && call.status in openStatuses) reconcileCall(call, now())
+        if (call.origin == CallTaskOrigin.SCHEDULED && call.revision == revision && (call.status in openStatuses || ScheduledVerification.deadline(call) != null)) reconcileCall(call, now())
     }
-
     suspend fun dialManually(id: Long, revision: Long): String? = mutex.withLock {
         val call = store.get(id) ?: return "This schedule is unavailable."
-        dial(call, revision)
+        if (call.origin == CallTaskOrigin.IMMEDIATE) immediate.retry(call, revision) else dial(call, revision)
     }
+
+    suspend fun placeImmediate(draft: ScheduleDraft): String? = mutex.withLock { immediate.start(draft) }
+
+    suspend fun claimCallback(number: String, callId: String): List<ScheduledCall> =
+        continuation.claim(number, callId) { immediate.recover(number) }
+
+    suspend fun refreshImmediateTasks() = mutex.withLock { immediate.recover(null) }
+
 
     private suspend fun dial(call: ScheduledCall, revision: Long): String? {
         val id = call.id
         val time = now()
         if (call.revision != revision || call.status !in openStatuses) return "This schedule is no longer active."
+        if (call.status == ScheduleStatus.RETRY_SCHEDULED && time < (call.progress.retryAt ?: Long.MAX_VALUE)) return "The retry is not due yet."
         if (time !in call.draft.startsAt until call.draft.endsAt || !SchedulePolicy.isCallingTime(call.draft, time)) {
             return "This call is outside its allowed window."
         }
@@ -105,34 +99,39 @@ internal class CallScheduler(
             return "This call is outside its allowed window."
         }
         val error = telecom.place(call)
-        if (error == null) {
-            store.transition(claimed, if (call.status == ScheduleStatus.AUTO_PENDING) ScheduleStatus.AUTO_DIALED else ScheduleStatus.MANUALLY_DIALED, now())
-        }
+        verification.recordRequest(claimed, call.status, error, now())
         return error
     }
 
-    suspend fun markTelecomVerified(id: Long, revision: Long): ScheduleDraft? = mutex.withLock {
+    suspend fun markTelecomVerified(id: Long, revision: Long, callId: String = "attempt_${id}_$revision"): ScheduledCall? = mutex.withLock {
         val call = store.get(id) ?: return@withLock null
-        if (call.revision != revision || call.status !in setOf(ScheduleStatus.AUTO_DIALED, ScheduleStatus.MANUALLY_DIALED)) return@withLock null
-        if (store.transition(call, ScheduleStatus.TELECOM_VERIFIED, now())) call.draft else null
+        if (call.revision != revision || call.status !in ScheduledVerification.requestedStatuses) return@withLock null
+        if (!store.recordAttempt(call, callId, now())) return@withLock null
+        if (call.origin == CallTaskOrigin.SCHEDULED) alarms.cancel(call)
+        call
     }
 
     private suspend fun reconcileCall(call: ScheduledCall, time: Long) {
+        if (verification.reconcile(call, time)) return
         val draft = call.draft
-        val target = SchedulePolicy.nextAllowedTime(draft, maxOf(time, draft.startsAt))
+        val target = SchedulePolicy.nextAllowedTime(draft, maxOf(time, draft.startsAt, call.progress.retryAt ?: 0L))
         when {
             time >= draft.endsAt -> {
-                if (store.transition(call, ScheduleStatus.EXPIRED, time)) {
+                val status = when (call.status) {
+                    ScheduleStatus.AUTO_PENDING, ScheduleStatus.RETRY_SCHEDULED -> ScheduleStatus.WAITING_CALLBACK
+                    else -> ScheduleStatus.EXPIRED
+                }
+                if (store.transition(call, status, time)) {
                     alarms.cancel(call)
-                    alerts.show(call.copy(status = ScheduleStatus.EXPIRED))
+                    alerts.show(call.copy(status = status))
                 }
             }
             target > time -> alarms.register(call, minOf(target, draft.endsAt))
-            call.status == ScheduleStatus.AUTO_PENDING -> {
+            call.status == ScheduleStatus.AUTO_PENDING || call.status == ScheduleStatus.RETRY_SCHEDULED -> {
                 if (dial(call, call.revision) != null) {
                     val latest = store.get(call.id)
                     if (latest == call) alarms.register(call, minOf(time + 60_000, draft.endsAt))
-                    else if (latest?.status == ScheduleStatus.REVIEW_REQUIRED) alerts.show(latest)
+                    else if (latest != null && latest.status in setOf(ScheduleStatus.REVIEW_REQUIRED, ScheduleStatus.WAITING_CALLBACK)) alerts.show(latest)
                 }
             }
             call.status == ScheduleStatus.DUE -> alarms.register(call, draft.endsAt)
@@ -145,6 +144,6 @@ internal class CallScheduler(
     }
 
     private companion object {
-        val openStatuses = setOf(ScheduleStatus.AUTO_PENDING, ScheduleStatus.PENDING, ScheduleStatus.DUE)
+        val openStatuses = setOf(ScheduleStatus.AUTO_PENDING, ScheduleStatus.PENDING, ScheduleStatus.DUE, ScheduleStatus.RETRY_SCHEDULED)
     }
 }

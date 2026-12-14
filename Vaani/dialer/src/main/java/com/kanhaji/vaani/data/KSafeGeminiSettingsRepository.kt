@@ -31,7 +31,6 @@ class KSafeGeminiSettingsRepository(
 
     private val _config = MutableStateFlow(loadConfig())
     override val config: StateFlow<GeminiConfig> = _config.asStateFlow()
-
     override fun readApiKey(): String? =
         runCatching { kSafeProvider.secure.getDirect(KEY_API_KEY, "") }
             .getOrDefault("")
@@ -71,11 +70,14 @@ class KSafeGeminiSettingsRepository(
         _config.value = loadConfig()
     }
 
+    override fun setUsePreviousCallTranscripts(enabled: Boolean) {
+        kSafeProvider.prefs.putDirect("vaani_call_transcript_context", enabled)
+        _config.value = loadConfig()
+    }
     override fun updateCallReferences(ids: Set<String>) {
         kSafeProvider.prefs.putDirect(KEY_CALL_REFERENCES, ids.sorted().joinToString(","))
         _config.value = loadConfig()
     }
-
     override fun updateSystemPrompt(prompt: String) {
         val cleaned = prompt.trim().ifEmpty { GeminiConfig.DEFAULT_SYSTEM_PROMPT }
         kSafeProvider.prefs.putDirect(KEY_PROMPT, cleaned)
@@ -102,12 +104,10 @@ class KSafeGeminiSettingsRepository(
         kSafeProvider.prefs.putDirect(KEY_AUTO_ANSWER_DELAY, clamped)
         _config.value = loadConfig()
     }
-
     override fun updateAutoAnswerScope(scope: AutoAnswerScope) {
         kSafeProvider.prefs.putDirect(KEY_AUTO_ANSWER_SCOPE, scope.name)
         _config.value = loadConfig()
     }
-
     override fun setAutoRecordCalls(enabled: Boolean) {
         kSafeProvider.prefs.putDirect(KEY_AUTO_RECORD, enabled)
         _config.value = loadConfig()
@@ -133,6 +133,7 @@ class KSafeGeminiSettingsRepository(
             systemPrompt = prefs.getDirect(KEY_PROMPT, GeminiConfig.DEFAULT_SYSTEM_PROMPT).let {
                 if (it == GeminiConfig.LEGACY_SYSTEM_PROMPT) GeminiConfig.DEFAULT_SYSTEM_PROMPT else it
             },
+            usePreviousCallTranscripts = prefs.getDirect("vaani_call_transcript_context", false),
             callReferenceIds = prefs.getDirect(KEY_CALL_REFERENCES, "").split(",").filter(String::isNotBlank).toSet(),
             monitorLocally = prefs.getDirect(KEY_MONITOR, false),
             autoMuteMic = prefs.getDirect(KEY_AUTO_MUTE, true),

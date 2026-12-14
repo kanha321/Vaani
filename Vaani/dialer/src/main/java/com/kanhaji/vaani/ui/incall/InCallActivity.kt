@@ -23,6 +23,7 @@ import org.koin.android.ext.android.inject
 class InCallActivity : ComponentActivity() {
 
     private val callController: CallController by inject()
+    private val callbacks: com.kanhaji.vaani.telecom.scheduling.CallbackCoordinator by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,7 +34,8 @@ class InCallActivity : ComponentActivity() {
         setContent {
             val activeCall by callController.callState.collectAsStateWithLifecycle()
 
-            LaunchedEffect(activeCall?.phase) {
+            val callbackChoices by callbacks.choices.collectAsStateWithLifecycle()
+            LaunchedEffect(activeCall?.phase, callbackChoices) {
                 val phase = activeCall?.phase
                 if (phase == null || phase == ActiveCallPhase.DISCONNECTED) {
                     delay(400L)
@@ -55,7 +57,9 @@ class InCallActivity : ComponentActivity() {
                             type = ThemeManager.backgroundType,
                             enableParallax = ThemeManager.enableParallax
                         )
-                        InCallScreen()
+                        if (activeCall == null || activeCall?.phase == ActiveCallPhase.DISCONNECTED) {
+                            CallbackTaskPicker(callId = null, active = false)
+                        } else InCallScreen()
                     }
                 }
             }

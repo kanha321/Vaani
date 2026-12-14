@@ -50,6 +50,8 @@ android {
     }
 }
 
+android.sourceSets.getByName("androidTest").assets.srcDir("schemas")
+
 ksp { arg("room.schemaLocation", file("schemas").absolutePath) }
 
 dependencies {

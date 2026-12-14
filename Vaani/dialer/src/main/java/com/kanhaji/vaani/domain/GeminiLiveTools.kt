@@ -47,7 +47,7 @@ internal object GeminiLiveTools {
                     if (id.isNotBlank()) put("id", id)
                     put("name", name)
                     putJsonObject("response") {
-                        val structured = if (name == com.kanhaji.vaani.domain.library.ReferenceLibrary.READ)
+                        val structured = if (name in setOf(com.kanhaji.vaani.domain.library.ReferenceLibrary.READ, CallContextTools.HISTORY, CallContextTools.CALLBACK, CallContextTools.OUTCOME))
                             runCatching { Json.parseToJsonElement(result) as? JsonObject }.getOrNull() else null
                         if (structured != null) put("result", structured) else put("result", result)
                     }

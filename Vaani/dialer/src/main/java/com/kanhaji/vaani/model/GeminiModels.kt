@@ -21,7 +21,8 @@ data class GeminiConfig(
     val autoAnswerScope: AutoAnswerScope = AutoAnswerScope.ALL,
     val autoRecordCalls: Boolean = false,
     val recordingDirUri: String? = null,
-    val callReferenceIds: Set<String> = emptySet()
+    val callReferenceIds: Set<String> = emptySet(),
+    val usePreviousCallTranscripts: Boolean = false
 ) {
     companion object {
         const val DEFAULT_MODEL = "gemini-4-live"

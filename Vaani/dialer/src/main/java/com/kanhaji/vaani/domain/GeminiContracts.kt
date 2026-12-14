@@ -16,7 +16,10 @@ data class GeminiSetupConfig(
     val outbound: Boolean = false,
     val personalAssistant: Boolean = false,
     val turnTaking: TurnTakingConfig? = null,
-    val referenceLibrary: Boolean = false
+    val referenceLibrary: Boolean = false,
+    val callHistoryTool: Boolean = false,
+    val callbackTaskTool: Boolean = false,
+    val scheduledOutcomeTool: Boolean = false
 )
 
 data class GeminiFunctionCall(
@@ -52,6 +55,7 @@ interface GeminiSettingsRepository {
     fun updateSystemPrompt(prompt: String)
     fun updatePersonalInstructions(prompt: String) = Unit
     fun updateCallReferences(ids: Set<String>) = Unit
+    fun setUsePreviousCallTranscripts(enabled: Boolean) = Unit
     fun setMonitorLocally(enabled: Boolean)
     fun setAutoMuteMic(enabled: Boolean)
     fun setAutoAnswerEnabled(enabled: Boolean)

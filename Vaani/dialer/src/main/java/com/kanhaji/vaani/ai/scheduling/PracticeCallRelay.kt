@@ -24,6 +24,7 @@ internal suspend fun runPracticeCallRelay(
     playback: AssistantPlayback,
     transcript: PracticeTranscript,
     references: CallReferences,
+    context: com.kanhaji.vaani.ai.LiveCallContext,
     onEnd: () -> Unit
 ): String = coroutineScope {
     val scope = this
@@ -41,7 +42,8 @@ internal suspend fun runPracticeCallRelay(
         client.events.first { incoming ->
             var disconnected = false
             conversation.dispatch(incoming) { current ->
-                val event = conversation.handleReferenceCalls(current, references) ?: return@dispatch
+                val remaining = conversation.handleCallContext(current, context) ?: return@dispatch
+                val event = conversation.handleReferenceCalls(remaining, references) ?: return@dispatch
                 transcript.observe(event)
                 when (event) {
                     is GeminiServerEvent.AudioChunk24k -> {

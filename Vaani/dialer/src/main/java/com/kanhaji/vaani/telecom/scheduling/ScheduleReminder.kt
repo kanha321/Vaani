@@ -20,9 +20,14 @@ internal class ScheduleReminder(private val context: Context) : ScheduleAlerts {
         val service = manager ?: return
         if (!service.areNotificationsEnabled()) return
         service.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Scheduled calls", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(CHANNEL, "Tasks", NotificationManager.IMPORTANCE_HIGH)
         )
-        val expired = call.status == ScheduleStatus.EXPIRED
+        val (title, message) = when (call.status) {
+            ScheduleStatus.EXPIRED -> "Scheduled call expired" to "Open vDialer to review the schedule."
+            ScheduleStatus.WAITING_CALLBACK -> "Task waiting for callback" to "The task remains available if the recipient calls back."
+            ScheduleStatus.REVIEW_REQUIRED -> "Scheduled call needs review" to "Open vDialer to check the latest attempt."
+            else -> "Scheduled call is due" to "Open vDialer to review and dial."
+        }
         val intent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN
             data = Uri.Builder().scheme("vaani-schedule").authority("open").appendPath(call.id.toString()).build()
@@ -31,8 +36,8 @@ internal class ScheduleReminder(private val context: Context) : ScheduleAlerts {
         val notice = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_call)
             .setCategory(Notification.CATEGORY_REMINDER)
-            .setContentTitle(if (expired) "Scheduled call expired" else "Scheduled call is due")
-            .setContentText(if (expired) "Open vDialer to review the schedule." else "Open vDialer to review and dial.")
+            .setContentTitle(title)
+            .setContentText(message)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)

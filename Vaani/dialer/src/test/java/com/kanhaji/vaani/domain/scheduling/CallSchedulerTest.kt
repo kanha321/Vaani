@@ -1,6 +1,7 @@
 package com.kanhaji.vaani.domain.scheduling
 
 import com.google.common.truth.Truth.assertThat
+import com.kanhaji.vaani.model.scheduling.CallTaskOrigin
 import com.kanhaji.vaani.model.scheduling.ScheduleDraft
 import com.kanhaji.vaani.model.scheduling.ScheduleEvent
 import com.kanhaji.vaani.model.scheduling.ScheduleStatus
@@ -87,8 +88,95 @@ class CallSchedulerTest {
         assertThat(f.dialed).containsExactly(f.draft.number)
         assertThat(f.alerted).isEmpty()
         assertThat(f.scheduler.markTelecomVerified(1, 2)).isNull()
-        assertThat(f.scheduler.markTelecomVerified(1, 1)).isEqualTo(f.draft)
+        assertThat(f.scheduler.markTelecomVerified(1, 1)?.draft).isEqualTo(f.draft)
         assertThat(f.scheduler.markTelecomVerified(1, 1)).isNull()
+    }
+
+    @Test
+    fun dialManually_telecomPlacementFails_keepsOriginalTaskWaitingForCallback() = runTest {
+        val f = Fixture()
+        f.scheduler.save(null, null, f.draft)
+        f.time = f.draft.startsAt
+        f.placementError = "Call unavailable"
+
+        assertThat(f.scheduler.dialManually(1, 1)).isEqualTo(f.placementError)
+
+        val call = f.store.get(1)
+        assertThat(call?.status).isEqualTo(ScheduleStatus.WAITING_CALLBACK)
+        assertThat(call?.draft?.goal).isEqualTo(f.draft.goal)
+    }
+
+    @Test
+    fun onAlarm_whenAutomaticWindowCloses_keepsTaskWithoutPlacingLateCall() = runTest {
+        val f = Fixture()
+        f.scheduler.save(null, null, f.draft)
+        f.store.transition(requireNotNull(f.store.get(1)), ScheduleStatus.AUTO_PENDING, f.time)
+        f.time = f.draft.endsAt
+
+        f.scheduler.onAlarm(1, 1)
+
+        assertThat(f.store.get(1)?.status).isEqualTo(ScheduleStatus.WAITING_CALLBACK)
+        assertThat(f.dialed).isEmpty()
+    }
+
+    @Test
+    fun onAlarm_withoutTelecomVerification_keepsTaskWithoutCallingAgain() = runTest {
+        val f = Fixture()
+        f.scheduler.save(null, null, f.draft)
+        f.time = f.draft.startsAt
+        f.scheduler.dialManually(1, 1)
+        f.time += 20_000
+
+        f.scheduler.onAlarm(1, 1)
+
+        assertThat(f.store.get(1)?.status).isEqualTo(ScheduleStatus.WAITING_CALLBACK)
+        assertThat(f.dialed).containsExactly(f.draft.number)
+    }
+
+    @Test
+    fun placeImmediate_whenUnanswered_waitsForCallbackWithoutSchedulingAnotherDial() = runTest {
+        val f = Fixture()
+
+        assertThat(f.scheduler.placeImmediate(f.draft)).isNull()
+        assertThat(f.scheduler.markTelecomVerified(1, 1, "call_1")?.origin).isEqualTo(CallTaskOrigin.IMMEDIATE)
+        f.scheduler.continuation.endOutgoing("call_1", ScheduledDisconnect.UNANSWERED)
+
+        assertThat(f.store.get(1)?.status).isEqualTo(ScheduleStatus.WAITING_CALLBACK)
+        assertThat(f.alarms).isEmpty()
+        assertThat(f.dialed).containsExactly(f.draft.number)
+        f.time += 3 * 86_400_000L
+        val claimed = f.scheduler.claimCallback(f.draft.number, "call_2").single()
+        assertThat(claimed.draft.goal).isEqualTo(f.draft.goal)
+        assertThat(f.scheduler.continuation.report("call_2", claimed.id, claimed.revision, true)).isTrue()
+        assertThat(f.store.get(1)?.status).isEqualTo(ScheduleStatus.COMPLETED_BY_VAANI)
+    }
+
+    @Test
+    fun dialManually_whenImmediateTaskIsWaiting_reusesTaskOnlyAfterExplicitRetry() = runTest {
+        val f = Fixture()
+        f.placementError = "Call unavailable"
+        f.scheduler.placeImmediate(f.draft)
+        f.placementError = null
+
+        assertThat(f.scheduler.dialManually(1, 1)).isNull()
+
+        assertThat(f.store.schedules.value).hasSize(1)
+        assertThat(f.store.get(1)?.status).isEqualTo(ScheduleStatus.MANUALLY_DIALED)
+        assertThat(f.dialed).containsExactly(f.draft.number, f.draft.number)
+        assertThat(f.alarms).isEmpty()
+    }
+
+    @Test
+    fun reconcile_whenImmediateTelecomRequestIsUnconfirmed_neverRedials() = runTest {
+        val f = Fixture()
+        f.scheduler.placeImmediate(f.draft)
+        f.time += 21_000L
+
+        f.scheduler.reconcile()
+
+        assertThat(f.store.get(1)?.status).isEqualTo(ScheduleStatus.WAITING_CALLBACK)
+        assertThat(f.dialed).containsExactly(f.draft.number)
+        assertThat(f.alarms).isEmpty()
     }
 
     private class Fixture {
@@ -99,6 +187,7 @@ class CallSchedulerTest {
         val alerted = mutableListOf<ScheduleStatus>()
         val alarms = mutableListOf<Long>()
         val dialed = mutableListOf<String>()
+        var placementError: String? = null
         val scheduler = CallScheduler(
             store,
             object : ScheduleAlarms {
@@ -114,7 +203,7 @@ class CallSchedulerTest {
                 override fun availableSims() = listOf(ScheduledSim(1, "SIM 1"))
                 override fun normalizeNumber(number: String, subscriptionId: Int) = number
                 override fun checkReady(call: ScheduledCall): String? = null
-                override fun place(call: ScheduledCall): String? { dialed.add(call.draft.number); return null }
+                override fun place(call: ScheduledCall): String? { dialed.add(call.draft.number); return placementError }
             },
             { time }
         )
@@ -135,9 +224,31 @@ private class MemoryScheduledCallStore : ScheduledCallStore {
         return call
     }
 
-    override suspend fun transition(call: ScheduledCall, status: ScheduleStatus, now: Long): Boolean {
+    override suspend fun saveImmediate(draft: ScheduleDraft, now: Long): ScheduledCall {
+        val task = ScheduledCall(1, 1, draft, ScheduleStatus.REVIEW_REQUIRED,
+            origin = CallTaskOrigin.IMMEDIATE, createdAt = now)
+        schedules.value = listOf(task)
+        return task
+    }
+
+    override suspend fun unconfirmedImmediateTasks(number: String?) = schedules.value.filter {
+        it.origin == CallTaskOrigin.IMMEDIATE &&
+            it.status in setOf(ScheduleStatus.REVIEW_REQUIRED, ScheduleStatus.MANUALLY_DIALED) &&
+            (number == null || it.draft.number == number)
+    }
+
+    override suspend fun callbackCandidates(number: String) = schedules.value.filter { it.draft.number == number }
+    override suspend fun forLiveCall(callId: String) = schedules.value.filter { it.progress.liveCallId == callId }
+
+    override suspend fun transition(call: ScheduledCall, status: ScheduleStatus, now: Long): Boolean =
+        updateProgress(call, status, call.progress, now)
+
+    override suspend fun updateProgress(
+        call: ScheduledCall, status: ScheduleStatus,
+        progress: com.kanhaji.vaani.model.scheduling.ScheduleProgress, now: Long
+    ): Boolean {
         if (get(call.id) != call) return false
-        schedules.value = listOf(call.copy(status = status))
+        schedules.value = listOf(call.copy(status = status, progress = progress))
         return true
     }
 }

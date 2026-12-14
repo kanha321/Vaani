@@ -32,6 +32,16 @@ internal object AssistantPrivacy {
         }
     }
 
+    fun redactForHistory(text: String): String {
+        val normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+        val spokenMasked = digitSequence.replace(normalized) {
+            if (words.findAll(it.value).count() >= 2) "[number removed]" else it.value
+        }
+        return numbers.replace(Regex("""(?i)\[digits ending in \p{Nd}{1,4}\]""").replace(spokenMasked, "[number removed]")) {
+            if (it.value.count(Char::isDigit) >= 5 || it.value.startsWith("+")) "[number removed]" else it.value
+        }
+    }
+
     fun maskPhoneNumbersForDisplay(text: String): String =
         numbers.replace(text) { match -> PhoneNumberUtils.maskPhoneNumber(match.value) }
 

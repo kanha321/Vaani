@@ -43,6 +43,9 @@ internal fun rememberScheduleWizardDraftSession(
     var attempts by rememberSaveable(route.flowId, route.entryId) { mutableIntStateOf(route.draft.maxAttempts) }
     var quietHours by rememberSaveable(route.flowId, route.entryId) { mutableStateOf(route.draft.overrideQuietHours) }
     var timeError by rememberSaveable(route.flowId, route.entryId) { mutableStateOf<String?>(null) }
+    var taskTimeText by rememberSaveable(route.flowId, route.entryId) { mutableStateOf(route.draft.taskTimeText) }
+    var taskStartAt by rememberSaveable(route.flowId, route.entryId) { mutableStateOf(route.draft.taskStartAt) }
+    var taskEndAt by rememberSaveable(route.flowId, route.entryId) { mutableStateOf(route.draft.taskEndAt) }
     val start = resolveScheduleTime(startDate, startTime, zone, route.draft.startsAt)
     val end = resolveScheduleTime(endDate, endTime, zone, route.draft.endsAt)
     val draft = route.draft.copy(
@@ -54,7 +57,7 @@ internal fun rememberScheduleWizardDraftSession(
         endCondition = endCondition,
         voicemail = voicemail,
         maxAttempts = attempts,
-        overrideQuietHours = quietHours
+        overrideQuietHours = quietHours, taskTimeText = taskTimeText, taskStartAt = taskStartAt, taskEndAt = taskEndAt
     )
     return ScheduleWizardDraftSession(
         draft = draft,
@@ -69,6 +72,9 @@ internal fun rememberScheduleWizardDraftSession(
             voicemail = it.voicemail
             attempts = it.maxAttempts
             quietHours = it.overrideQuietHours
+            taskTimeText = it.taskTimeText
+            taskStartAt = it.taskStartAt
+            taskEndAt = it.taskEndAt
         },
         onWindowChange = {
             startDate = it.startDate

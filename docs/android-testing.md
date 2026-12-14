@@ -94,3 +94,9 @@ Compare recordings for repeated openings, invented reasons, and premature agreem
 ### Practice call diagnostics
 
 Use `adb logcat -v threadtime -s VaaniCallTrace VaaniGemini VaaniLiveAudio VaaniReference VaaniTiming AudioTrack` during a user-started rehearsal. The call trace numbers model turns and records app-issued opening and silence cues, first model audio, output suppression, reference request and result status, and turn boundaries. Socket logs identify connection attempts and whether a rotation had a resumption handle. Playback logs report capture and speaker lifecycle, buffer thresholds, and underrun counts at turn boundaries. These diagnostics omit transcript text, reference contents, phone numbers, and credentials.
+
+### Scheduled callbacks and call history
+
+In Practice call, use **Callback about one task** and **Callback about several tasks**. The optional history tool uses synthetic data in these rehearsals. Check that Vaani asks what the caller is returning before opening a task, and that a past meeting slot remains historical.
+
+For device verification, use user-initiated calls to a consenting recipient. Test an unanswered call within a dialing window long enough for a fifteen-minute retry, then a callback after the retry window. Answer one callback personally and let auto-answer handle another. Check hidden numbers and multiple pending tasks. Compare the schedule status, retry time, and selected task in vDialer. The tool diagnostics record timing and result size without transcript text or phone numbers.

@@ -22,27 +22,6 @@ import com.kanhaji.vaani.ui.components.VaaniOutlinedIconBox
 import com.kanhaji.vaani.ui.components.VaaniStatusPill
 
 @Composable
-internal fun ScheduleOverviewCard() {
-    VaaniOutlinedCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            VaaniOutlinedIconBox(icon = Icons.Outlined.CalendarMonth, size = 48.dp, iconSize = 24.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("A call with a plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Choose a time window and tell Vaani what to handle. One automatic call is authorized.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun ScheduleAccessCard(
     needsExactAlarmAccess: Boolean,
     needsNotificationAccess: Boolean,
@@ -97,13 +76,13 @@ private fun ScheduleAccessRow(
 }
 
 @Composable
-internal fun ScheduleListHeader(count: Int) {
+internal fun ScheduleListHeader(title: String, count: Int) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text("Your schedule", style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         VaaniStatusPill("$count ${if (count == 1) "call" else "calls"}")
     }
 }
@@ -117,9 +96,9 @@ internal fun ScheduleEmptyState(onAdd: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             VaaniOutlinedIconBox(icon = Icons.Outlined.CalendarMonth, size = 48.dp, iconSize = 24.dp)
-            Text("Nothing scheduled yet", style = MaterialTheme.typography.titleMedium)
+            Text("No tasks yet", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Add a call with a time window and a clear goal for Vaani.",
+                "Schedule a call or ask Vaani to call someone with a task.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

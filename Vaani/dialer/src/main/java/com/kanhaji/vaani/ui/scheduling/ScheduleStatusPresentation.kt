@@ -15,6 +15,12 @@ internal fun ScheduleStatus.label(): String = when (this) {
     ScheduleStatus.MANUALLY_DIALED -> "Call requested"
     ScheduleStatus.TELECOM_VERIFIED -> "Call verified"
     ScheduleStatus.REVIEW_REQUIRED -> "Review needed"
+    ScheduleStatus.RETRY_SCHEDULED -> "Retry scheduled"
+    ScheduleStatus.WAITING_CALLBACK -> "Waiting for callback"
+    ScheduleStatus.CALLBACK_IN_PROGRESS -> "Callback in progress"
+    ScheduleStatus.HANDLED_BY_USER -> "Handled by you"
+    ScheduleStatus.COMPLETED_BY_VAANI -> "Completed by Vaani"
+    ScheduleStatus.RECIPIENT_DECLINED -> "Recipient declined"
 }
 
 @Composable

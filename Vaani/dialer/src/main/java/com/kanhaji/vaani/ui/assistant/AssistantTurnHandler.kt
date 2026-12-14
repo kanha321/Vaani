@@ -127,10 +127,16 @@ internal class AssistantTurnHandler(
     private fun description(): String {
         val p = proposals.pending ?: return "No complete proposal."
         val details = when (p) {
-            is AssistantProposal.Call -> p.goal.ifEmpty { "User will speak personally" }
+            is AssistantProposal.Call -> if (p.goal.isBlank()) "User will speak personally" else
+                "Task: ${p.goal}. Facts: ${p.allowedInfo}. Finish: ${p.endCondition}." + p.timing?.describe(p.zoneId).orEmpty()
             is AssistantProposal.Schedule -> with(p.draft) {
                 "Task: $goal. Window to place the phone call: ${Instant.ofEpochMilli(startsAt).atZone(ZoneId.of(zoneId))} " +
-                    "until ${Instant.ofEpochMilli(endsAt).atZone(ZoneId.of(zoneId))}; facts: $allowedInfo; finish: $endCondition"
+                    "until ${Instant.ofEpochMilli(endsAt).atZone(ZoneId.of(zoneId))}; facts: $allowedInfo; finish: $endCondition" +
+                    taskStartAt?.let { parsed ->
+                        val zone = ZoneId.of(zoneId)
+                        val end = taskEndAt?.let { " to ${Instant.ofEpochMilli(it).atZone(zone)}" }.orEmpty()
+                        " Time to discuss: ${Instant.ofEpochMilli(parsed).atZone(zone)}$end."
+                    }.orEmpty()
             }
         }
         val sims = state.value.sims.mapIndexed { i, sim ->

@@ -86,7 +86,7 @@ internal class CallConversation(
                         else -> true
                     }
                 }
-                if (remaining.any { it.name == com.kanhaji.vaani.domain.library.ReferenceLibrary.READ }) {
+                if (remaining.any { it.name == com.kanhaji.vaani.domain.library.ReferenceLibrary.READ || it.name == CallContextTools.HISTORY }) {
                     policy.awaitingReferenceReply(now)
                 }
                 if (remaining.isNotEmpty()) handle(GeminiServerEvent.ToolCall(remaining))
@@ -109,6 +109,17 @@ internal class CallConversation(
             val result = references.read(call)
             trace.log("referenceLookupResult available=${result.startsWith('{')} responseBytes=${result.encodeToByteArray().size}")
             client.sendToolResponse(call.id, call.name, referenceTurn.continuation(result))
+            true
+        }
+        return if (remaining.isEmpty()) null else GeminiServerEvent.ToolCall(remaining)
+    }
+
+    suspend fun handleCallContext(event: GeminiServerEvent, context: LiveCallContext): GeminiServerEvent? {
+        if (event !is GeminiServerEvent.ToolCall) return event
+        val remaining = event.calls.filterNot { request ->
+            val result = context.handle(request) ?: return@filterNot false
+            trace.log("callContextTool tool=${request.name} responseBytes=${result.encodeToByteArray().size}")
+            if (context.maySend()) client.sendToolResponse(request.id, request.name, result)
             true
         }
         return if (remaining.isEmpty()) null else GeminiServerEvent.ToolCall(remaining)

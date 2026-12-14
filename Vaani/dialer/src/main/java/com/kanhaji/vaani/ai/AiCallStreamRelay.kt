@@ -39,6 +39,7 @@ internal class AiCallStreamRelay(
         monitorLocally: Boolean,
         activation: CallActivation,
         references: com.kanhaji.vaani.domain.library.CallReferences,
+        context: LiveCallContext,
         isCurrentSession: () -> Boolean,
         onStatus: (AiCallStatus) -> Unit,
         onTranscript: (TranscriptSpeaker, String) -> Unit,
@@ -97,7 +98,12 @@ internal class AiCallStreamRelay(
                         if (!isCurrentSession()) return@collect
                         conversation.dispatch(event) {
                             if (!isCurrentSession()) return@dispatch
-                            events.handle(conversation.handleReferenceCalls(it, references) ?: return@dispatch, endCall, streamScope, onStatus, onTranscript, onFlushTranscripts, onEndedByGemini, onError) {
+                            if (!context.maySend()) {
+                                streamScope.cancel(CancellationException("Call participant changed"))
+                                return@dispatch
+                            }
+                            val remaining = conversation.handleCallContext(it, context) ?: return@dispatch
+                            events.handle(conversation.handleReferenceCalls(remaining, references) ?: return@dispatch, endCall, streamScope, onStatus, onTranscript, onFlushTranscripts, onEndedByGemini, onError) {
                                 callController.rejectOrDisconnect()
                                 streamScope.cancel(CancellationException("Call ended by Vaani"))
                             }

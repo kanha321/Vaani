@@ -13,7 +13,6 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.kanhaji.vaani.domain.DialerRoleChecker
-import com.kanhaji.vaani.domain.assistant.AssistantCallGateway
 import com.kanhaji.vaani.domain.scheduling.ScheduledCallIdentity
 import com.kanhaji.vaani.domain.scheduling.ScheduledCallOwnership
 import com.kanhaji.vaani.domain.scheduling.ScheduledTelecom
@@ -26,9 +25,11 @@ internal class AndroidScheduledTelecom(
     private val context: Context,
     private val roleChecker: DialerRoleChecker,
     private val ownership: ScheduledCallOwnership
-) : ScheduledTelecom, AssistantCallGateway {
+) : ScheduledTelecom {
     private val telecom = context.getSystemService(TelecomManager::class.java)
     private val telephony = context.getSystemService(TelephonyManager::class.java)
+
+    override fun hasActiveCalls(): Boolean? = runCatching { telecom?.isInCall }.getOrNull()
 
     override fun availableSims(): List<ScheduledSim> = accounts().map { (id, handle) ->
         val label = runCatching { telecom?.getPhoneAccount(handle)?.label?.toString() }.getOrNull()
@@ -61,7 +62,7 @@ internal class AndroidScheduledTelecom(
         if (!roleChecker.isDefaultDialer() || !granted(Manifest.permission.CALL_PHONE)) {
             return "Set vDialer as the default phone app and allow phone access."
         }
-        if (ownership.awaitingTelecom()) return "A scheduled call is connecting."
+        if (ownership.awaitingTelecom()) return "A Vaani call is connecting."
         val manager = telecom ?: return "Calling is unavailable."
         if (accounts().none { it.first == subscriptionId }) return "The selected SIM is unavailable."
         return runCatching {
@@ -69,12 +70,7 @@ internal class AndroidScheduledTelecom(
         }.getOrElse { "The current call state could not be checked." }
     }
 
-    override fun placeImmediate(number: String, subscriptionId: Int, goal: String): String? {
-        if (goal.isNotBlank()) {
-            val draft = com.kanhaji.vaani.model.scheduling.ScheduleDraft(number, subscriptionId, 0, 0,
-                "UTC", goal, "", "Finish when the requested task is complete.", "", 1, true)
-            return placeOwned(draft, null)
-        }
+    fun placePersonal(number: String, subscriptionId: Int): String? {
         checkReady(subscriptionId)?.let { return it }
         val manager = telecom ?: return "Calling is unavailable."
         val account = accounts().singleOrNull { it.first == subscriptionId }?.second
@@ -90,20 +86,18 @@ internal class AndroidScheduledTelecom(
         }.getOrElse { "Telecom could not confirm the call request. Check Recents before trying again." }
     }
 
-    override fun place(call: ScheduledCall): String? = placeOwned(call.draft, call)
-
-    private fun placeOwned(draft: com.kanhaji.vaani.model.scheduling.ScheduleDraft, call: ScheduledCall?): String? {
+    override fun place(call: ScheduledCall): String? {
+        val draft = call.draft
         checkReady(draft.subscriptionId)?.let { return it }
         val manager = telecom ?: return "Calling is unavailable."
         val account = accounts().singleOrNull { it.first == draft.subscriptionId }?.second
             ?: return "The selected SIM is unavailable."
         val number = normalizeNumber(draft.number, draft.subscriptionId)
-            ?: return "This number cannot be used for a scheduled call."
+            ?: return "This number cannot be used for a Vaani call task."
         val token = UUID.randomUUID().toString()
         return runCatching {
             if (manager.isInCall) return "The phone is already on a call."
-            ownership.register(call?.id ?: 0, call?.revision ?: 0, ScheduledCallIdentity(token, number, draft.subscriptionId),
-                immediateDraft = draft.takeIf { call == null })
+            ownership.register(call.id, call.revision, ScheduledCallIdentity(token, number, draft.subscriptionId))
             manager.placeCall(Uri.fromParts("tel", number, null), Bundle().apply {
                 putBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS, Bundle().apply {
                     putString(ScheduledCallObserver.EXTRA_TOKEN, token)

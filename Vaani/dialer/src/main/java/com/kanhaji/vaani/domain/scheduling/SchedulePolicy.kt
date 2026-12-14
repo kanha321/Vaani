@@ -17,6 +17,9 @@ internal object SchedulePolicy {
         draft.endsAt <= draft.startsAt -> "End time must be after start time."
         !draft.overrideQuietHours && !isCallingTime(draft, draft.startsAt) ->
             "Choose a start time between 9 a.m. and 9 p.m. or allow quiet hours."
+        draft.taskEndAt != null && (draft.taskStartAt == null || draft.taskEndAt <= draft.taskStartAt) ->
+            "The proposed time window must end after it starts."
+        draft.taskStartAt == null && (!draft.taskTimeText.isNullOrBlank() || TaskTime.needsConfirmation(draft.goal)) -> "Confirm the date and time to discuss."
         draft.goal.isBlank() || draft.endCondition.isBlank() -> "Enter a goal and an end condition."
         draft.maxAttempts !in 1..3 -> "Choose between one and three attempts."
         else -> null

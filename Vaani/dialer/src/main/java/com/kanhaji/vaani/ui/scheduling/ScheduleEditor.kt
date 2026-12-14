@@ -53,11 +53,14 @@ internal fun ScheduleEditor(
     var voicemail by rememberEditorField(initialDraft != null) { mutableStateOf(prior?.voicemail.orEmpty()) }
     var attempts by rememberEditorField(initialDraft != null) { mutableStateOf(prior?.maxAttempts ?: 3) }
     var quietOverride by rememberEditorField(initialDraft != null) { mutableStateOf(prior?.overrideQuietHours ?: false) }
+    var taskTimeText by rememberSaveable { mutableStateOf(prior?.taskTimeText) }
+    var taskStartAt by rememberSaveable { mutableStateOf(prior?.taskStartAt) }
+    var taskEndAt by rememberSaveable { mutableStateOf(prior?.taskEndAt) }
     var formError by rememberSaveable { mutableStateOf<String?>(null) }
     var preview by rememberEditorField(initialDraft != null) { mutableStateOf(false) }
 
     fun formDraft() = ScheduleDraft(
-        number, sim, 0, 0, zone.id, goal, facts, endCondition, voicemail, attempts, quietOverride
+        number, sim, 0, 0, zone.id, goal, facts, endCondition, voicemail, attempts, quietOverride, taskTimeText, taskStartAt, taskEndAt
     )
     fun draft(startsAt: Long, endsAt: Long) = formDraft().copy(
         startsAt = startsAt,
@@ -91,6 +94,9 @@ internal fun ScheduleEditor(
                     voicemail = it.voicemail
                     attempts = it.maxAttempts
                     quietOverride = it.overrideQuietHours
+                    taskTimeText = it.taskTimeText
+                    taskStartAt = it.taskStartAt
+                    taskEndAt = it.taskEndAt
                 },
                 onWindowChange = {
                     startDate = it.startDate

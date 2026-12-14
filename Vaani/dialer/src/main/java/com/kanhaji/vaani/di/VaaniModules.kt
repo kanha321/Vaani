@@ -72,7 +72,7 @@ val vaaniAiModule = module {
     single {
         val library = get<com.kanhaji.vaani.data.library.ReferenceLibraryStore>()
         AiCallSessionOrchestrator(get(), get(), get(), get(), get(), get(), logger = get(),
-            transcriptRepository = get(), recorderCoordinator = get(), callReferences = library::forCalls)
+            transcriptRepository = get(), recorderCoordinator = get(), callReferences = library::forCalls, contextFactory = get())
     }
     single { AudioDiagnosticsController(get(), get(), get(), logger = get()) }
     single { AutoAnswerCoordinator(get(), get(), get(), get(), logger = get()) }

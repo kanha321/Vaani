@@ -23,7 +23,13 @@ internal data class ScheduleRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val revision: Long,
     @Embedded(prefix = "draft_") val draft: ScheduleDraft,
-    val status: String
+    val status: String,
+    @androidx.room.ColumnInfo(defaultValue = "0") val attempts: Int = 0,
+    val retryAt: Long? = null,
+    val liveCallId: String? = null,
+    val resumeStatus: String? = null,
+    @androidx.room.ColumnInfo(defaultValue = "'SCHEDULED'") val origin: String = "SCHEDULED",
+    val createdAt: Long? = null
 )
 
 @Entity(
@@ -49,8 +55,36 @@ internal interface ScheduleDao {
     @Query("SELECT * FROM scheduled_calls WHERE id = :id")
     suspend fun get(id: Long): ScheduleRow?
 
-    @Query("SELECT * FROM scheduled_calls WHERE status IN ('AUTO_PENDING', 'PENDING', 'DUE') ORDER BY draft_startsAt, id")
+    @Query("SELECT * FROM scheduled_calls WHERE status IN ('AUTO_PENDING', 'PENDING', 'DUE', 'RETRY_SCHEDULED') ORDER BY draft_startsAt, id")
     suspend fun openSchedules(): List<ScheduleRow>
+
+    @Query("SELECT * FROM scheduled_calls WHERE draft_number = :number AND status IN ('RETRY_SCHEDULED', 'WAITING_CALLBACK', 'CALLBACK_IN_PROGRESS') ORDER BY id DESC")
+    suspend fun callbackCandidates(number: String): List<ScheduleRow>
+
+    @Query("""
+        SELECT * FROM scheduled_calls WHERE origin = 'IMMEDIATE'
+        AND (:number IS NULL OR draft_number = :number)
+        AND status IN ('REVIEW_REQUIRED', 'MANUALLY_DIALED')
+    """)
+    suspend fun unconfirmedImmediateTasks(number: String?): List<ScheduleRow>
+
+    @Query("SELECT * FROM scheduled_calls WHERE liveCallId = :callId")
+    suspend fun forLiveCall(callId: String): List<ScheduleRow>
+
+    @Query("SELECT * FROM scheduled_calls WHERE liveCallId IS NOT NULL")
+    suspend fun claimedCalls(): List<ScheduleRow>
+
+    @Query("""
+        SELECT schedule.* FROM scheduled_calls schedule
+        WHERE schedule.status = 'REVIEW_REQUIRED' AND schedule.liveCallId IS NULL
+          AND (:number IS NULL OR schedule.draft_number = :number)
+          AND EXISTS (
+            SELECT 1 FROM scheduled_attempts attempt
+            WHERE attempt.scheduleId = schedule.id AND attempt.revision = schedule.revision
+              AND attempt.outcome = 'UNCERTAIN' AND attempt.endedAt IS NOT NULL
+          )
+    """)
+    suspend fun failedAttemptsRequiringReview(number: String?): List<ScheduleRow>
 
     @Insert
     suspend fun insert(row: ScheduleRow): Long
@@ -62,8 +96,9 @@ internal interface ScheduleDao {
     suspend fun insertEvent(row: ScheduleEventRow)
 }
 
-@Database(entities = [ScheduleRow::class, ScheduleEventRow::class, ContactAlias::class, ResolutionRecord::class, CallObservation::class, RecordingRow::class, CatalogImport::class, HistoryEntry::class, ReferenceRow::class], autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3), androidx.room.AutoMigration(from = 3, to = 4), androidx.room.AutoMigration(from = 4, to = 5), androidx.room.AutoMigration(from = 5, to = 6)], version = 6, exportSchema = true)
+@Database(entities = [ScheduleRow::class, ScheduleEventRow::class, ContactAlias::class, ResolutionRecord::class, CallObservation::class, RecordingRow::class, CatalogImport::class, HistoryEntry::class, ReferenceRow::class, ScheduledAttemptRow::class], autoMigrations = [androidx.room.AutoMigration(from = 1, to = 2), androidx.room.AutoMigration(from = 2, to = 3), androidx.room.AutoMigration(from = 3, to = 4), androidx.room.AutoMigration(from = 4, to = 5), androidx.room.AutoMigration(from = 5, to = 6), androidx.room.AutoMigration(from = 6, to = 7), androidx.room.AutoMigration(from = 7, to = 8)], version = 8, exportSchema = true)
 internal abstract class ScheduleDatabase : RoomDatabase() {
+    abstract fun attempts(): ScheduledAttemptDao
     abstract fun references(): ReferenceLibraryDao
     abstract fun callIndex(): CallHistoryIndex
     abstract fun history(): HistoryDao

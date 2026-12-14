@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kanhaji.vaani.model.scheduling.CallTaskOrigin
 import com.kanhaji.vaani.model.scheduling.ScheduleStatus
 import com.kanhaji.vaani.model.scheduling.ScheduledCall
 import com.kanhaji.vaani.ui.components.ExpandableContent
@@ -77,7 +78,9 @@ internal fun ScheduledCallCard(
                 VaaniStatusPill(call.status.label(), tint = call.status.tint())
             }
             Text(
-                formatScheduleWindow(call),
+                if (call.origin == CallTaskOrigin.IMMEDIATE) {
+                    call.createdAt?.let { "Call now · ${formatScheduleTime(it, draft.zoneId)}" } ?: "Call now"
+                } else formatScheduleWindow(call),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2
@@ -108,10 +111,13 @@ internal fun ScheduledCallCard(
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Place this call?") },
-            text = { Text("Call $recipient now using the scheduled SIM.") },
+            title = { Text(if (call.origin == CallTaskOrigin.IMMEDIATE) "Retry this task?" else "Place this call?") },
+            text = { Text("Call $recipient now using the selected SIM.") },
             confirmButton = {
-                TextButton(onClick = { confirm = false; viewModel.dial(call) }) { Text("Call") }
+                TextButton(
+                    onClick = { confirm = false; viewModel.dial(call) },
+                    enabled = !working
+                ) { Text("Call") }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Back") } }
         )

@@ -16,7 +16,15 @@ internal sealed interface AssistantProposal {
     val id: String
     val recipient: AssistantRecipient
 
-    data class Call(override val id: String, override val recipient: AssistantRecipient, val goal: String = "") : AssistantProposal
+    data class Call(
+        override val id: String,
+        override val recipient: AssistantRecipient,
+        val goal: String = "",
+        val allowedInfo: String = "",
+        val endCondition: String = "Finish when the requested task is complete.",
+        val zoneId: String = "UTC",
+        val timing: AssistantTaskTiming? = null
+    ) : AssistantProposal
     data class Schedule(
         override val id: String,
         override val recipient: AssistantRecipient,

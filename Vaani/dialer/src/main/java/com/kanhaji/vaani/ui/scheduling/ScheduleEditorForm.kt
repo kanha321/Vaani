@@ -92,6 +92,7 @@ internal fun ScheduleEditorForm(
             ScheduleField("When to finish", draft.endCondition, {
                 onDraftChange(draft.copy(endCondition = it))
             }, minLines = 2)
+            ScheduleTaskTimeField(draft, onDraftChange)
             ScheduleField("Voicemail message (optional)", draft.voicemail, {
                 onDraftChange(draft.copy(voicemail = it))
             }, minLines = 2)

@@ -252,9 +252,9 @@ class AiCallSessionOrchestratorTest {
         client.emitEvent(GeminiServerEvent.ToolCall(listOf(GeminiFunctionCall("call_1", "end_call", "user requested"))))
         runCurrent()
 
-        assertThat(logged.filter { it.startsWith("[TRANSCRIPT]") }).containsExactly(
-            "[TRANSCRIPT][CALLER] Cut the call",
-            "[TRANSCRIPT][GEMINI] Thanks for calling."
+        assertThat(logged.filter { it.startsWith("transcript speaker=") }).containsExactly(
+            "transcript speaker=CALLER characters=12",
+            "transcript speaker=GEMINI characters=19"
         ).inOrder()
         assertThat(client.sentToolResponses).containsExactly(
             FakeToolResponse("call_1", "end_call", "Disconnecting call after final audio finishes.")

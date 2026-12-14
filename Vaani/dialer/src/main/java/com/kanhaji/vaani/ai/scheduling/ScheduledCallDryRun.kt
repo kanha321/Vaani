@@ -1,6 +1,6 @@
 package com.kanhaji.vaani.ai.scheduling
 
-import com.kanhaji.vaani.ai.liveSetup
+import com.kanhaji.vaani.ai.LiveCallContext
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -42,6 +42,11 @@ internal class ScheduledCallDryRun(
         val key = settings.readApiKey() ?: return "Add a Gemini API key in Settings."
         val config = settings.config.value
         val references = library.forCalls(config)
+        val context = LiveCallContext(
+            null, activation, config, historyAvailable = activation is CallActivation.Callback,
+            readHistory = { """{"conversations":[{"turns":[{"speaker":"caller","text":"Please ask about the project when we next speak."}]}]}""" },
+            recordOutcome = { _, _, _ -> true }
+        )
         val client = clientFactory()
         val speaker = audioManager.availableCommunicationDevices.firstOrNull {
             it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
@@ -52,7 +57,7 @@ internal class ScheduledCallDryRun(
         var endedByVaani = false
         val transcript = PracticeTranscript()
         try {
-            val configured = activation.liveSetup(config, references)
+            val configured = context.setup(references)
             val connection = withTimeoutOrNull(10_000) { client.connect(key, configured) }
             if (connection !is DialerResult.Success) return "Could not connect to Vaani Live."
             if (speaker == null) return "The phone loudspeaker is unavailable."
@@ -65,7 +70,7 @@ internal class ScheduledCallDryRun(
             playback.start()
             Log.d("VaaniReference", "practice started referencesEnabled=${configured.referenceLibrary}")
             onListening()
-            return runPracticeCallRelay(client, activation, microphone, playback, transcript, references) {
+            return runPracticeCallRelay(client, activation, microphone, playback, transcript, references, context) {
                 endedByVaani = true
             }
         } finally {

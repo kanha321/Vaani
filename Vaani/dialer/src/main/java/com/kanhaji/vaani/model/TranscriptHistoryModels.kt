@@ -25,7 +25,9 @@ data class SavedCallTranscript(
     val startedAtMs: Long,
     val endedAtMs: Long,
     val endedByGemini: Boolean = false,
-    val lines: List<SavedTranscriptLine>
+    val lines: List<SavedTranscriptLine>,
+    val verifiedPartyNumber: String? = null,
+    val verifiedHistoryScope: Boolean? = null
 )
 
 fun TranscriptEntry.toSavedLine(): SavedTranscriptLine = SavedTranscriptLine(

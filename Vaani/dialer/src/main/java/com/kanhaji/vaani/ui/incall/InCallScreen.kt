@@ -46,6 +46,7 @@ fun InCallScreen(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         InCallCallerHeader(call = call, elapsedSeconds = state.elapsedSeconds)
+        CallbackTaskPicker(call.callId, call.phase == ActiveCallPhase.ACTIVE)
 
         if (state.showKeypad) {
             InCallKeypad(dtmfDigits = state.dtmfDigits, onDigitPress = viewModel::pressDtmf)

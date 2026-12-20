@@ -62,6 +62,8 @@ fun GeminiSettingsGroup(
             SettingsDivider()
             SettingsActionItem(title = "Assistant Instructions", subtitle = "Call handling, Personal Live, and reference library", icon = Icons.Outlined.ChatBubbleOutline, onClick = onEditPrompt)
             SettingsDivider()
+            BridgeSetup()
+            SettingsDivider()
             SettingsSwitchItem(
                 checked = config.autoAnswerEnabled,
                 onToggle = { onToggleAutoAnswer(!config.autoAnswerEnabled) },

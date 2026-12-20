@@ -3,7 +3,7 @@
 Vaani uses a shared conversational Indian English persona for cellular calls and the personal assistant, with Hindi and Hinglish switching. Assistant Instructions has independent editors for Call handling and Personal Live. Its Reference library imports named books from one required Markdown or plain-text index and one or more required chapter files, selected individually or from a folder. It saves private copies of the complete book in the app’s Room database. A horizontally scrollable bookshelf opens each book’s index and chapters. Book actions replace the index and chapters together or delete the imported book after confirmation. Users select whole books for Personal Live. Call handling has a separate opt-in selection shared by Practice and cellular calls. Gemini 4 Live with Minimal thinking receives a catalog of the selected books and can fetch file contents on demand when the current request needs them. Cellular calls and scheduled-call dry runs support a single hold acknowledgment, a silence check-in and interruption of queued speech. During ordinary silence Vaani checks in once after eight seconds, allowing queued speech to finish. When the caller asks her to wait, the hold timer takes precedence. The selected voice supplies acknowledgments and hesitations.
 
 
-This document describes capabilities implemented in the Vaani suite. It covers the three Android apps and, separately, optional device-side audio tools that are not bundled in the APKs.
+This document describes capabilities implemented in the Vaani suite and the optional standalone audio tools.
 
 ## Suite-wide experience
 
@@ -70,6 +70,7 @@ This document describes capabilities implemented in the Vaani suite. It covers t
 
 ### Vaani Live for calls
 
+- **Settings → Vaani Live AI → Install cellular audio bridge** installs the bundled Android ARM64 bridge on a supported rooted device. vDialer checks the existing Qualcomm PAL interface before atomically replacing the bridge. This install uses Android’s rooted shell and requires no on-device compiler.
 - Connects to Gemini Live during calls to listen and speak through the cellular call audio bridge. The user can let Vaani talk, take over, mute the handset microphone during AI speech, and optionally monitor Vaani locally through the speaker or earpiece.
 - Requires a configured Gemini API key and an internet connection.
 - Supports answering an incoming call with Vaani. The Gemini session can connect in parallel with answering; once the call is active, Vaani can speak a caller-aware opening greeting.
@@ -122,7 +123,7 @@ This document describes capabilities implemented in the Vaani suite. It covers t
 
 ## Optional cellular-audio tools
 
-These device-side tools are separate from the Android apps and require a compatible Qualcomm device and root access.
+The standalone tools require a compatible Qualcomm device and root access. vDialer bundles the cellular bridge for its in-app installer.
 
 - **`uplink_play`:** Plays PCM/WAV audio or a generated tone into an active cellular/IMS call. Its wrapper can decode supported compressed audio formats through Termux `ffmpeg`. It supports gain, looping, and clean interruption; it does not target VoIP calls.
 - **`vaani_audio_bridge`:** Provides the root-only cellular-call audio bridge used by Vaani Live to capture caller audio and play Vaani audio into supported calls. The app uses this boundary rather than directly accessing native cellular audio hardware.

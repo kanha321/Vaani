@@ -32,7 +32,6 @@ class RootCallAudioBridge(
 ) : CallAudioBridge {
 
     companion object {
-        private const val BIN_BRIDGE = "/data/adb/ksu/bin/vaani_audio_bridge"
         private const val ACCEPT_TIMEOUT_MS = 5_000L
     }
 
@@ -63,7 +62,7 @@ class RootCallAudioBridge(
             runCatching {
                 val server = LocalServerSocket(socketName).also { serverSocket = it }
                 Log.d(VaaniConstants.TAG_TELECOM, "Starting root bridge socket=$socketName mode=${mode.cliArg}")
-                val cmd = "pkill -INT -x vaani_audio_bridge 2>/dev/null; exec $BIN_BRIDGE --socket $socketName --mode ${mode.cliArg}"
+                val cmd = "pkill -INT -x vaani_audio_bridge 2>/dev/null; exec $CELLULAR_BRIDGE_PATH --socket $socketName --mode ${mode.cliArg}"
                 val proc = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start().also { rootProcess = it }
                 logJob = scope.launch {
                     runCatching { proc.inputStream.bufferedReader().forEachLine { Log.w(VaaniConstants.TAG_TELECOM, "bridge: $it") } }

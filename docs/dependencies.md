@@ -9,6 +9,7 @@ Complete record of build-time, runtime, optional, and hardware/system dependenci
 |---|---|---|
 | **OpenJDK** | `21.0.13.1` (`/usr/lib/jvm/java-21-openjdk`) | Gradle JVM toolchain (`JAVA_HOME`) |
 | **Android SDK** | `/home/kanhaji/Android/Sdk` (`android-36`, `android-37.0`, build-tools `35.0.0`, `36.0.0`) | Android compilation, `d8`, `adb` |
+| **Android NDK** | `27.2.12479018` (r27c) via SDK Manager | Builds the packaged `arm64-v8a` cellular audio bridge targeting Android API 31 |
 | **Gradle** | Wrapper (`./gradlew`, AGP `9.3.2` / Kotlin `2.2.10` / Compose BOM `2026.02.01`) | Android app build & JVM test runner |
 
 ---
@@ -61,6 +62,6 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 
 ### Target Device Hardware & Privilege Notes (`marblein`)
 - **SoC / Platform:** Qualcomm `taro` (`ukee` SKU), PAL + AGM + ADSP audio stack (`Incall_Music` on `PCM114`).
-- **Root (`KernelSU` `u:r:ksu:s0`):** Required by `uplink-cli/` binaries (`/data/adb/ksu/bin/uplink_play` and `/data/adb/ksu/bin/vaani_audio_bridge`) because Enforcing SELinux restricts `hal_audio_hwservice` (`vendor.qti.hardware.pal::IPAL`) to `hal_audio_client` domains. The base dialer UI itself runs as a standard unprivileged default-dialer app.
+- **Root (`KernelSU` `u:r:ksu:s0`):** Required to install and run the native cellular audio bridge because Enforcing SELinux restricts `hal_audio_hwservice` (`vendor.qti.hardware.pal::IPAL`) to `hal_audio_client` domains. The vDialer APK includes the bridge and installs it to `/data/adb/ksu/bin/vaani_audio_bridge` using Android’s shell and `su`. The Termux compiler listed above is for the separate CLI workflow.
 
 - vDialer uses Room schema v6 for call observations, the paged call history index, recording metadata, and private reference files. The reference importer uses Android’s document picker and a scoped read grant. A non-exported AndroidX FileProvider serves app-private audio; external recordings retain their Storage Access Framework document URIs.

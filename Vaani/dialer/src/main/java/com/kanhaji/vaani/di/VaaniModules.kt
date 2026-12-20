@@ -14,6 +14,7 @@ import com.kanhaji.vaani.data.FileCallTranscriptRepository
 import com.kanhaji.vaani.data.KSafeGeminiSettingsRepository
 import com.kanhaji.vaani.domain.CallAudioBridge
 import com.kanhaji.vaani.domain.CallController
+import com.kanhaji.vaani.domain.CellularBridgeInstaller
 import com.kanhaji.vaani.domain.CallLogRepository
 import com.kanhaji.vaani.domain.CallRecordingRepository
 import com.kanhaji.vaani.domain.CallTranscriptRepository
@@ -26,6 +27,7 @@ import com.kanhaji.vaani.domain.LocalMonitor
 import com.kanhaji.vaani.telecom.AndroidCallController
 import com.kanhaji.vaani.telecom.AndroidDialerRoleChecker
 import com.kanhaji.vaani.telecom.RootCallAudioBridge
+import com.kanhaji.vaani.telecom.RootCellularBridgeInstaller
 import com.kanhaji.vaani.ui.home.DialerHomeViewModel
 import com.kanhaji.vaani.ui.incall.InCallViewModel
 import com.kanhaji.vaani.ui.keypad.KeypadViewModel
@@ -33,6 +35,7 @@ import com.kanhaji.vaani.ui.recents.RecentsViewModel
 import com.kanhaji.vaani.ui.recordings.CallAudioPlayer
 import com.kanhaji.vaani.ui.recordings.RecordingsViewModel
 import com.kanhaji.vaani.ui.settings.VaaniSettingsViewModel
+import com.kanhaji.vaani.ui.settings.BridgeSetupViewModel
 import com.kanhaji.vaani.ui.transcripts.TranscriptHistoryViewModel
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -83,6 +86,7 @@ val vaaniTelecomModule = module {
     single { AndroidCallController(androidContext(), get()) }
     single<CallController> { get<AndroidCallController>() }
     single<CallAudioBridge> { RootCallAudioBridge(get()) }
+    single<CellularBridgeInstaller> { RootCellularBridgeInstaller(androidContext(), get(), get()) }
 }
 
 val vaaniViewModelModule = module {
@@ -91,6 +95,7 @@ val vaaniViewModelModule = module {
     viewModel { RecentsViewModel(get(), get(), get(), get()) { CallAudioPlayer(it, getOrNull()) } }
     viewModel { InCallViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { VaaniSettingsViewModel(get()) }
+    viewModel { BridgeSetupViewModel(get()) }
     viewModel { TranscriptHistoryViewModel(get()) }
     viewModel { RecordingsViewModel(get()) { CallAudioPlayer(it, getOrNull()) } }
 }

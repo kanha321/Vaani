@@ -368,22 +368,25 @@ static int connect_abstract_socket(const char *name) {
 int main(int argc, char **argv) {
     const char *sock_name = NULL;
     int mode = MODE_DUPLEX;
+    int check_only = 0;
     static const struct option opts[] = {
         {"socket", required_argument, NULL, 's'},
         {"mode", required_argument, NULL, 'm'},
+        {"check", no_argument, NULL, 'c'},
         {NULL, 0, NULL, 0}
     };
     int opt;
-    while ((opt = getopt_long(argc, argv, "s:m:", opts, NULL)) != -1) {
+    while ((opt = getopt_long(argc, argv, "s:m:c", opts, NULL)) != -1) {
         if (opt == 's') sock_name = optarg;
+        else if (opt == 'c') check_only = 1;
         else if (opt == 'm') {
             if (strcmp(optarg, "tx") == 0) mode = MODE_TX;
             else if (strcmp(optarg, "rx") == 0) { mode = MODE_RX; g_rec_dir = REC_DIR_DL_ONLY; }
             else if (strcmp(optarg, "record") == 0) { mode = MODE_RX; g_rec_dir = REC_DIR_UL_DL_MONO; }
             else { mode = MODE_DUPLEX; g_rec_dir = REC_DIR_DL_ONLY; }
-        }
+        } else return 2;
     }
-    if (!sock_name) return 2;
+    if (!sock_name && !check_only) return 2;
     if (getuid() != 0 && geteuid() != 0) { fprintf(stderr, "Error: must run as root\n"); return 1; }
 
     const char *old_ld = getenv("LD_LIBRARY_PATH");
@@ -418,6 +421,12 @@ int main(int argc, char **argv) {
     p_close = dlsym(lib, "pal_stream_close");
     if (!p_init || !p_open || !p_start || !p_write || !p_read || !p_stop || !p_close || p_init() != 0) {
         vlog(6, "PAL init/dlsym failed"); return 1;
+    }
+    if (check_only) {
+        if (p_deinit) p_deinit();
+        close(g_devnull);
+        dlclose(lib);
+        return 0;
     }
 
     g_sock = connect_abstract_socket(sock_name);

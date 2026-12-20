@@ -1,3 +1,6 @@
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -53,6 +56,48 @@ android {
 android.sourceSets.getByName("androidTest").assets.srcDir("schemas")
 
 ksp { arg("room.schemaLocation", file("schemas").absolutePath) }
+
+abstract class CompileCellularBridge @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: RegularFileProperty
+
+    @get:Input
+    abstract val ndkVersion: Property<String>
+
+    @get:Internal
+    abstract val sdkDirectory: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val assetsDirectory: DirectoryProperty
+
+    @TaskAction
+    fun compile() {
+        val prebuilt = sdkDirectory.get().asFile.resolve("ndk/${ndkVersion.get()}/toolchains/llvm/prebuilt")
+        val compiler = prebuilt.listFiles().orEmpty().asSequence()
+            .flatMap { sequenceOf(it.resolve("bin/clang"), it.resolve("bin/clang.exe")) }
+            .firstOrNull { it.isFile }
+            ?: throw GradleException("Install Android NDK ${ndkVersion.get()} using SDK Manager.")
+        val binary = assetsDirectory.file("cellular-bridge/arm64-v8a/vaani_audio_bridge").get().asFile
+        binary.parentFile.mkdirs()
+        exec.exec {
+            commandLine(compiler, "--target=aarch64-linux-android31", "-O2", "-Wall", "-Wextra",
+                "-fPIE", "-pie", "-Wl,-z,max-page-size=16384", "-s", source.get().asFile,
+                "-ldl", "-pthread", "-o", binary)
+        }
+    }
+}
+
+val compileCellularBridge by tasks.registering(CompileCellularBridge::class) {
+    source.set(rootProject.layout.projectDirectory.file("../uplink-cli/vaani_audio_bridge.c"))
+    ndkVersion.set("27.2.12479018")
+    sdkDirectory.set(androidComponents.sdkComponents.sdkDirectory)
+    assetsDirectory.set(layout.buildDirectory.dir("generated/cellularBridgeAssets"))
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(compileCellularBridge, CompileCellularBridge::assetsDirectory)
+}
 
 dependencies {
     implementation(libs.room.runtime)

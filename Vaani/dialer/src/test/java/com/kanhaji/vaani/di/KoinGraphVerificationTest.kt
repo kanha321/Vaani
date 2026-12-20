@@ -15,6 +15,8 @@ import com.kanhaji.vaani.domain.CallLogRepository
 import com.kanhaji.vaani.domain.CallRecordingRepository
 import com.kanhaji.vaani.domain.CallTranscriptRepository
 import com.kanhaji.vaani.domain.ContactsRepository
+import com.kanhaji.vaani.domain.BridgeInstallStatus
+import com.kanhaji.vaani.domain.CellularBridgeInstaller
 import com.kanhaji.vaani.domain.DialerRoleChecker
 import com.kanhaji.vaani.domain.GeminiLiveClient
 import com.kanhaji.vaani.domain.GeminiSettingsRepository
@@ -37,6 +39,7 @@ import com.kanhaji.vaani.ui.keypad.KeypadViewModel
 import com.kanhaji.vaani.ui.recents.RecentsViewModel
 import com.kanhaji.vaani.ui.recordings.RecordingsViewModel
 import com.kanhaji.vaani.ui.settings.VaaniSettingsViewModel
+import com.kanhaji.vaani.ui.settings.BridgeSetupViewModel
 import com.kanhaji.vaani.ui.transcripts.TranscriptHistoryViewModel
 import org.junit.Rule
 import org.junit.Test
@@ -79,6 +82,7 @@ class KoinGraphVerificationTest {
             single<DialerRoleChecker> { FakeDialerRoleChecker() }
             single<GeminiSettingsRepository> { FakeGeminiSettingsRepository() }
             single<CallAudioBridge> { FakeCallAudioBridge() }
+            single<CellularBridgeInstaller> { CellularBridgeInstaller { BridgeInstallStatus.INSTALLED } }
             single<GeminiLiveClient> { FakeGeminiLiveClient() }
             single<LocalMonitor> { FakeLocalMonitor() }
             single<CallTranscriptRepository> { FakeCallTranscriptRepository() }
@@ -99,6 +103,7 @@ class KoinGraphVerificationTest {
         assertThat(koin.get<RecentsViewModel>()).isNotNull()
         assertThat(koin.get<InCallViewModel>()).isNotNull()
         assertThat(koin.get<VaaniSettingsViewModel>()).isNotNull()
+        assertThat(koin.get<BridgeSetupViewModel>()).isNotNull()
         assertThat(koin.get<TranscriptHistoryViewModel>()).isNotNull()
         assertThat(koin.get<RecordingsViewModel>()).isNotNull()
         koinApp.close()

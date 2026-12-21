@@ -9,6 +9,10 @@ internal object BridgeSocketFramer {
     const val MSG_FLUSH: Byte = 0x03
     const val MSG_STOP: Byte = 0x04
     const val MSG_ERROR: Byte = 0x05
+    const val MSG_READY: Byte = 0x06
+    const val MSG_READY_LEGACY_MUTE: Byte = 0x0a
+    const val MSG_SET_LEGACY_MUTE: Byte = 0x08
+    const val MSG_LEGACY_MUTE_STATE: Byte = 0x09
     private const val MAX_FRAME_BYTES = 131_072
 
     data class Frame(val type: Byte, val payload: ByteArray)

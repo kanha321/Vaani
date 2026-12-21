@@ -70,10 +70,13 @@ This document describes capabilities implemented in the Vaani suite and the opti
 
 ### Vaani Live for calls
 
-- **Settings → Vaani Live AI → Install cellular audio bridge** installs the bundled Android ARM64 bridge on a supported rooted device. vDialer checks the existing Qualcomm PAL interface before atomically replacing the bridge. This install uses Android’s rooted shell and requires no on-device compiler.
+- **Settings → Vaani Live AI → Install cellular audio bridge** installs the bundled Android ARM64 bridge on a supported rooted device. It checks the device's native audio interface before atomically replacing the bridge. This install uses Android’s rooted shell and requires no on-device compiler.
+- The Realme XT (RMX1921) uses a TinyALSA backend scoped to SIM 1. Keep the call unmuted while Vaani speaks, since Android call mute on this device also silences the injected audio. Realme XT two-way cellular audio still requires live verification on this build.
+- On the Realme XT, **Legacy microphone mute** is an opt-in setting that starts supported Vaani sessions with the Qualcomm mic-only mute control enabled. The in-call Mute button then toggles that control and reflects the bridge’s acknowledged state. The bridge clears its mute when the session ends.
 - Connects to Gemini Live during calls to listen and speak through the cellular call audio bridge. The user can let Vaani talk, take over, mute the handset microphone during AI speech, and optionally monitor Vaani locally through the speaker or earpiece.
 - Requires a configured Gemini API key and an internet connection.
 - Supports answering an incoming call with Vaani. The Gemini session can connect in parallel with answering; once the call is active, Vaani can speak a caller-aware opening greeting.
+- Prepares Gemini Live during the last three seconds of eligible auto-answer countdowns and while a verified Vaani task call is dialing. Auto-answer waits up to two additional seconds for Gemini and leaves the call ringing if it remains unavailable. Caller audio and on-demand tools start after the call is active.
 - Can automatically answer unanswered calls when enabled. Settings control the ring delay and which callers are eligible; an active countdown can be cancelled or answered immediately.
 - Shows a live caller/Vaani transcript, surfaces connection and audio errors, and stops the AI session cleanly when the call ends or the user takes over.
 - Can hand off to a saved scheduled-call goal or an immediate task. For outgoing tasks and handoffs, Vaani listens first and can wait for a pause or silence before speaking.

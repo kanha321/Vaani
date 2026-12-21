@@ -12,6 +12,7 @@ import com.kanhaji.vaani.model.DialerResult
 import java.io.DataInputStream
 import java.io.EOFException
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -31,10 +32,14 @@ class RootCallAudioBridge(
     private val dispatchers: AppDispatchers
 ) : CallAudioBridge {
 
+    override val supportsPhysicalMicAutoMute: Boolean get() = !isRealmeXt
+    override val supportsLegacyMicrophoneMute: Boolean get() = isRealmeXt
+    private val legacyMute = LegacyMicrophoneControl()
+    override val legacyMicrophoneMuted = legacyMute.muted
+    override fun toggleLegacyMicrophoneMute(): Boolean = legacyMute.toggle(txChannel)
     companion object {
         private const val ACCEPT_TIMEOUT_MS = 5_000L
     }
-
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
     private val lifecycleMutex = Mutex()
     private val _rxPcm16k = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
@@ -70,8 +75,12 @@ class RootCallAudioBridge(
                 val watchdog = scope.launch { delay(ACCEPT_TIMEOUT_MS); if (!_isConnected.value) runCatching { server.close() } }
                 val accepted = try { server.accept() } finally { watchdog.cancel() }
                 if (accepted.peerCredentials.uid != 0) { accepted.close(); throw SecurityException("Rejected non-root bridge peer") }
+                clientSocket = accepted
+                val usesLegacyMute = mode == BridgeMode.DUPLEX_LEGACY_MUTE
+                if (isRealmeXt) awaitRealmeXtAudio(accepted, usesLegacyMute)
                 Log.d(VaaniConstants.TAG_TELECOM, "Root bridge connected uid=0 (${mode.cliArg})")
-                clientSocket = accepted; txChannel = channel; _isConnected.value = true
+                txChannel = channel; _isConnected.value = true
+                if (usesLegacyMute) legacyMute.update(true)
                 startIoLoops(accepted, channel)
             }.fold(
                 onSuccess = { DialerResult.Success(Unit) },
@@ -99,12 +108,14 @@ class RootCallAudioBridge(
 
     private fun stopLocked() {
         manualStop = true; _isConnected.value = false
+        legacyMute.update(null)
         val ch = txChannel; txChannel = null; ch?.close()
         readerJob?.cancel(); writerJob?.cancel(); logJob?.cancel()
         runCatching { clientSocket?.close() }; runCatching { serverSocket?.close() }
         clientSocket = null; serverSocket = null
-        val hadProc = rootProcess != null; rootProcess?.destroyForcibly(); rootProcess = null
-        if (hadProc) runCatching { ProcessBuilder("su", "-c", "pkill -INT -x vaani_audio_bridge 2>/dev/null; true").start().waitFor() }
+        val process = rootProcess
+        rootProcess = null
+        if (process != null && !process.waitFor(800, TimeUnit.MILLISECONDS)) process.destroyForcibly()
     }
 
     private fun startIoLoops(socket: LocalSocket, channel: BridgeTransmitQueue) {
@@ -116,6 +127,7 @@ class RootCallAudioBridge(
                     val frame = BridgeSocketFramer.readFrame(input) ?: break
                     when (frame.type) {
                         BridgeSocketFramer.MSG_RX_PCM -> if (frame.payload.isNotEmpty()) _rxPcm16k.tryEmit(frame.payload)
+                        BridgeSocketFramer.MSG_LEGACY_MUTE_STATE -> frame.payload.singleOrNull()?.let(legacyMute::acknowledge)
                         BridgeSocketFramer.MSG_ERROR -> { reportedError = true; _errors.tryEmit(frame.payload.decodeToString().ifBlank { "Native audio bridge error" }) }
                     }
                 }

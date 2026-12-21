@@ -20,6 +20,7 @@ import com.kanhaji.core.ui.components.item.SettingsDivider
 import com.kanhaji.core.ui.components.item.SettingsSection
 import com.kanhaji.core.ui.components.item.SettingsSwitchItem
 import com.kanhaji.vaani.model.GeminiConfig
+import com.kanhaji.vaani.telecom.isRealmeXt
 import com.kanhaji.vaani.ui.components.ExpandableContent
 
 @Composable
@@ -32,6 +33,7 @@ fun GeminiSettingsGroup(
     onEditPrompt: () -> Unit,
     onToggleMonitor: (Boolean) -> Unit,
     onToggleAutoMute: (Boolean) -> Unit,
+    onToggleLegacyMute: (Boolean) -> Unit,
     onToggleAutoAnswer: (Boolean) -> Unit,
     onEditAutoAnswerDelay: () -> Unit,
     onEditAutoAnswerScope: () -> Unit,
@@ -99,13 +101,23 @@ fun GeminiSettingsGroup(
                 icon = Icons.AutoMirrored.Outlined.VolumeUp
             )
             SettingsDivider()
-            SettingsSwitchItem(
-                checked = config.autoMuteMic,
-                onToggle = { onToggleAutoMute(!config.autoMuteMic) },
-                title = "Mute Physical Mic During AI",
-                subtitle = "Keep background noise out while Vaani talks",
-                icon = Icons.Outlined.MicOff
-            )
+            if (isRealmeXt) {
+                SettingsSwitchItem(
+                    checked = config.legacyMicrophoneMute,
+                    onToggle = { onToggleLegacyMute(!config.legacyMicrophoneMute) },
+                    title = "Legacy microphone mute",
+                    subtitle = "Use mic-only mute while Vaani handles SIM 1 calls",
+                    icon = Icons.Outlined.MicOff
+                )
+            } else {
+                SettingsSwitchItem(
+                    checked = config.autoMuteMic,
+                    onToggle = { onToggleAutoMute(!config.autoMuteMic) },
+                    title = "Mute Physical Mic During AI",
+                    subtitle = "Keep background noise out while Vaani talks",
+                    icon = Icons.Outlined.MicOff
+                )
+            }
         }
     }
 }

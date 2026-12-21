@@ -8,10 +8,24 @@ import com.kanhaji.vaani.domain.GeminiSetupConfig
 import com.kanhaji.vaani.model.DialerError
 import com.kanhaji.vaani.model.DialerResult
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+
+internal suspend fun WebSocket.awaitGeminiSetup(deferred: CompletableDeferred<DialerResult<Unit>>): DialerResult<Unit> {
+    val result = try {
+        withTimeoutOrNull(15_000L) { deferred.await() }
+            ?: DialerResult.Failure(DialerError.PlatformFailure("Vaani Live setup timed out"))
+    } catch (cancelled: CancellationException) {
+        cancel()
+        throw cancelled
+    }
+    if (result is DialerResult.Failure) close(1000, "Setup failed")
+    return result
+}
 
 internal class GeminiSocketListener(
     private val setup: GeminiSetupConfig,
@@ -28,6 +42,10 @@ internal class GeminiSocketListener(
 ) : WebSocketListener() {
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
+        if (isManualClose()) {
+            webSocket.close(1000, "Client closed")
+            return
+        }
         val payload = GeminiProtocol.buildSetupJson(setup)
         logger.d(VaaniConstants.TAG_GEMINI, "socket=$attempt opened resumeHandlePresent=${setup.resumptionHandle != null} referencesEnabled=${setup.referenceLibrary}")
         if (!webSocket.send(payload)) {
@@ -74,6 +92,7 @@ internal class GeminiSocketListener(
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
         if (!isManualClose()) logger.w(VaaniConstants.TAG_GEMINI, "socket=$attempt closing code=$code")
+        onSocketEnded(webSocket, reason.ifBlank { "WS closing ($code)" })
         webSocket.close(1000, null)
     }
 

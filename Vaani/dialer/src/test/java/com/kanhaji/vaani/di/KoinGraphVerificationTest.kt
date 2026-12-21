@@ -88,7 +88,7 @@ class KoinGraphVerificationTest {
             single<CallTranscriptRepository> { FakeCallTranscriptRepository() }
             single<CallRecordingRepository> { FakeCallRecordingRepository() }
             single { CallRecorderCoordinator(get(), get(), get(), get()) }
-            single { AiCallSessionOrchestrator(get(), get(), get(), get(), get(), get()) }
+            single { AiCallSessionOrchestrator(get(), get(), get(), { get<GeminiLiveClient>() }, get(), get()) }
             single { AudioDiagnosticsController(get(), get(), get()) }
             single { AutoAnswerCoordinator(get(), get(), get(), get()) }
         }

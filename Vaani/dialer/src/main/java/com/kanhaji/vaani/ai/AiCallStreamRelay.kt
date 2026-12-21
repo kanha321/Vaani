@@ -2,6 +2,7 @@ package com.kanhaji.vaani.ai
 
 import com.kanhaji.vaani.data.VaaniConstants
 import com.kanhaji.vaani.domain.AudioResampler
+import com.kanhaji.vaani.domain.BridgeMode
 import com.kanhaji.vaani.domain.CallAudioBridge
 import com.kanhaji.vaani.domain.CallController
 import com.kanhaji.vaani.domain.GeminiLiveClient
@@ -13,6 +14,7 @@ import com.kanhaji.vaani.model.ActiveCallPhase
 import com.kanhaji.vaani.model.ActiveCallState
 import com.kanhaji.vaani.model.AiCallStatus
 import com.kanhaji.vaani.model.DialerResult
+import com.kanhaji.vaani.model.GeminiConfig
 import com.kanhaji.vaani.model.TranscriptSpeaker
 import com.kanhaji.vaani.model.toUserMessage
 import kotlinx.coroutines.CancellationException
@@ -35,7 +37,7 @@ internal class AiCallStreamRelay(
 ) {
     suspend fun runBridgeLoop(
         call: ActiveCallState,
-        autoMuteMic: Boolean,
+        config: GeminiConfig,
         monitorLocally: Boolean,
         activation: CallActivation,
         references: com.kanhaji.vaani.domain.library.CallReferences,
@@ -47,14 +49,24 @@ internal class AiCallStreamRelay(
         onEndedByGemini: () -> Unit = {},
         onError: (String) -> Unit
     ) {
+        if (!audioBridge.supportsPhysicalMicAutoMute && callController.callState.value?.isMuted == true) {
+            onError("Unmute this call before starting Vaani. Call mute also silences Vaani on Realme XT.")
+            return
+        }
         recorderCoordinator?.prepareForAiHandoff()
-        val bridgeResult = audioBridge.start()
+        val mode = if (config.legacyMicrophoneMute && audioBridge.supportsLegacyMicrophoneMute) {
+            BridgeMode.DUPLEX_LEGACY_MUTE
+        } else {
+            BridgeMode.DUPLEX
+        }
+        val bridgeResult = audioBridge.start(mode)
         if (bridgeResult is DialerResult.Failure) {
             onError(bridgeResult.error.toUserMessage())
             val stillActive = callController.callState.value?.phase == ActiveCallPhase.ACTIVE
             recorderCoordinator?.onAiReleasedBridge(stillActive)
             return
         }
+        logger.cellularTiming("bridgeReady")
         logger.d("VaaniTiming", "activation=${activation.javaClass.simpleName}")
         var mutedByAi = false
         val events = CallRelayEvents(audioBridge, localMonitor, recorderCoordinator)
@@ -63,7 +75,10 @@ internal class AiCallStreamRelay(
         }
         try {
             localMonitor.setEnabled(monitorLocally)
-            if (autoMuteMic) { callController.setMuted(true); mutedByAi = true }
+            if (config.autoMuteMic && audioBridge.supportsPhysicalMicAutoMute && !call.isMuted) {
+                callController.setMuted(true)
+                mutedByAi = true
+            }
             onStatus(AiCallStatus.LISTENING)
             coroutineScope {
                 val streamScope = this

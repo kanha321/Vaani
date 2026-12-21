@@ -27,7 +27,7 @@ internal fun BridgeSetup(viewModel: BridgeSetupViewModel = koinViewModel()) {
             BridgeInstallStatus.IN_CALL -> "End the active call, then try again"
             BridgeInstallStatus.ROOT_REQUIRED -> "Grant vDialer root access in KernelSU and try again"
             BridgeInstallStatus.UNSUPPORTED_DEVICE -> "This device’s cellular audio platform is unsupported"
-            BridgeInstallStatus.PROBE_FAILED -> "The Qualcomm audio check failed on this device"
+            BridgeInstallStatus.PROBE_FAILED -> "The cellular audio check failed on this device"
             BridgeInstallStatus.INSTALL_FAILED -> "The bridge could not be installed. Tap to retry"
             BridgeInstallStatus.TIMED_OUT -> "Installation timed out. Check the root prompt and try again"
         },

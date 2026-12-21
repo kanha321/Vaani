@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -26,7 +27,8 @@ class AutoAnswerCoordinatorTest {
         val controller: FakeCallController,
         val orchestrator: AiCallSessionOrchestrator,
         val client: FakeGeminiLiveClient,
-        val settings: FakeGeminiSettingsRepository
+        val settings: FakeGeminiSettingsRepository,
+        val bridge: FakeCallAudioBridge
     )
 
     private fun TestScope.createHarness(delaySec: Int = 3): Harness {
@@ -39,10 +41,10 @@ class AutoAnswerCoordinatorTest {
         val bridge = FakeCallAudioBridge()
         val client = FakeGeminiLiveClient()
         val monitor = FakeLocalMonitor()
-        val orchestrator = AiCallSessionOrchestrator(controller, settings, bridge, client, monitor, dispatchers)
+        val orchestrator = AiCallSessionOrchestrator(controller, settings, bridge, { client }, monitor, dispatchers)
         val diagnostics = AudioDiagnosticsController(bridge, monitor, dispatchers)
         val coordinator = AutoAnswerCoordinator(settings, orchestrator, diagnostics, dispatchers)
-        return Harness(coordinator, controller, orchestrator, client, settings)
+        return Harness(coordinator, controller, orchestrator, client, settings, bridge)
     }
 
     private fun ringingCall(id: String = "call-1") = ActiveCallState(
@@ -60,6 +62,10 @@ class AutoAnswerCoordinatorTest {
 
         h.coordinator.onCallStateUpdated(call, hasOtherActiveCall = false)
         assertThat(h.coordinator.state.value.secondsRemaining).isEqualTo(3)
+        assertThat(h.client.connectCalls).hasSize(1)
+        assertThat(h.bridge.startCount).isEqualTo(0)
+        assertThat(h.client.sentAudio16k).isEmpty()
+        assertThat(h.client.sentGreetings).isEmpty()
 
         advanceTimeBy(1_000L); runCurrent()
         assertThat(h.coordinator.state.value.secondsRemaining).isEqualTo(2)
@@ -123,5 +129,57 @@ class AutoAnswerCoordinatorTest {
 
         assertThat(h.controller.answeredCount).isEqualTo(0)
         assertThat(h.orchestrator.state.value.status).isEqualTo(AiCallStatus.IDLE)
+    }
+
+    @Test
+    fun countdownElapses_setupReadyDuringGrace_answersWhileStillRinging() = runTest {
+        val h = createHarness()
+        val setup = CompletableDeferred<Unit>()
+        h.client.awaitSetup = { setup.await() }
+        val call = ringingCall()
+        h.controller.setActiveCall(call)
+        h.coordinator.onCallStateUpdated(call, false)
+
+        advanceTimeBy(4_000); runCurrent()
+        assertThat(h.controller.answeredCount).isEqualTo(0)
+        setup.complete(Unit); runCurrent()
+
+        assertThat(h.controller.answeredCount).isEqualTo(1)
+        assertThat(h.client.connectCalls).hasSize(1)
+        h.orchestrator.stopSession()
+    }
+
+    @Test
+    fun countdownElapses_setupExceedsGrace_closesSocketWithoutAnswering() = runTest {
+        val h = createHarness()
+        val setup = CompletableDeferred<Unit>()
+        h.client.awaitSetup = { setup.await() }
+        val call = ringingCall()
+        h.controller.setActiveCall(call)
+        h.coordinator.onCallStateUpdated(call, false)
+
+        advanceTimeBy(5_000); runCurrent()
+        setup.complete(Unit); runCurrent()
+
+        assertThat(h.controller.answeredCount).isEqualTo(0)
+        assertThat(h.bridge.startCount).isEqualTo(0)
+        assertThat(h.client.disconnectCount).isEqualTo(1)
+    }
+
+    @Test
+    fun cancelForCurrentCall_duringGrace_closesSetupWithoutLatePickup() = runTest {
+        val h = createHarness()
+        val setup = CompletableDeferred<Unit>()
+        h.client.awaitSetup = { setup.await() }
+        val call = ringingCall()
+        h.controller.setActiveCall(call)
+        h.coordinator.onCallStateUpdated(call, false)
+        advanceTimeBy(3_500); runCurrent()
+
+        h.coordinator.cancelForCurrentCall()
+        setup.complete(Unit); runCurrent()
+
+        assertThat(h.controller.answeredCount).isEqualTo(0)
+        assertThat(h.client.disconnectCount).isEqualTo(1)
     }
 }

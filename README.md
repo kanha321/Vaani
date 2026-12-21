@@ -64,7 +64,7 @@ Practice and Personal Live conversations use standard handset audio and work wit
 ### 3. Enable AI on actual cellular calls
 
 1. On a compatible rooted device, open **Settings → Vaani Live AI → Install cellular audio bridge**.
-2. Approve the superuser request in KernelSU if prompted. vDialer installs the bundled bridge after it verifies the Qualcomm PAL interface. The bridge uses PAL to capture caller audio and play Vaani’s speech into the call. This step runs entirely on the phone.
+2. Approve the superuser request in KernelSU if prompted. vDialer checks the device's native audio interface and installs the bundled bridge. This step runs entirely on the phone.
 3. Make vDialer the default **Phone app**, grant its call permissions, and try Vaani takeover on a real call. For automatic pickup, enable **Auto-Answer with Vaani** and choose the ring delay and eligible callers. Grant Android’s **Alarms & reminders** access and allow notifications if you use scheduled Tasks.
 
 ## Tested device and scope
@@ -78,6 +78,8 @@ Practice and Personal Live conversations use standard handset audio and work wit
 | **Host checks** | `./gradlew testDebugUnitTest :dialer:assembleDebug` completed successfully with clean copies of Vaani and the sibling core-framework source. |
 
 Real-call AI is currently a device-specific implementation for cellular/IMS voice calls. VoIP apps are outside its scope. The Android 12 minimum is an APK requirement. Cellular audio also depends on the phone’s vendor audio stack, ROM, carrier, and root setup. Practice exercises the conversation itself. Real calls on the tested hardware exercise the audio bridge, routing, and Telecom.
+
+The Realme XT development build targets **RMX1921, Android 15, KernelSU Next, and SIM 1 VoLTE**. It uses TinyALSA instead of PAL. Keep Android call mute off while Vaani speaks, since that control also silences injected speech. The standalone uplink path was verified previously. Live two-way audio in vDialer is pending verification.
 
 ## Further reading
 

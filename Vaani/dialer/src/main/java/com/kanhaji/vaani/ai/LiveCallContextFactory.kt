@@ -21,6 +21,7 @@ internal class LiveCallContextFactory(
     fun historyNumber(callId: String): String? = parties.historyNumber(callId)
 
     suspend fun answerActivation(call: ActiveCallState, fallback: CallActivation) = callbacks.activation(call.callId, fallback)
+    suspend fun preparedAnswerActivation(call: ActiveCallState, fallback: CallActivation) = callbacks.preparedActivation(call.callId, fallback)
 
     fun create(call: ActiveCallState, activation: CallActivation, config: GeminiConfig, isCurrent: () -> Boolean): LiveCallContext {
         val party = parties.get(call.callId)

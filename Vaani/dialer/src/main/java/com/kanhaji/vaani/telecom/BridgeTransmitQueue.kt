@@ -25,15 +25,27 @@ internal class BridgeTransmitQueue {
     @Synchronized
     fun flush() {
         generation++
-        while (frames.tryReceive().isSuccess) Unit
+        var mute: ByteArray? = null
+        while (true) {
+            val frame = frames.tryReceive().getOrNull() ?: break
+            if (frame.type == BridgeSocketFramer.MSG_SET_LEGACY_MUTE) mute = frame.bytes
+        }
         pendingBytes = 0
         frames.trySend(Frame(generation, BridgeSocketFramer.MSG_FLUSH, byteArrayOf()))
+        mute?.let { frames.trySend(Frame(generation, BridgeSocketFramer.MSG_SET_LEGACY_MUTE, it)) }
     }
+
+    @Synchronized
+    fun setLegacyMute(muted: Boolean): Boolean = frames.trySend(
+        Frame(generation, BridgeSocketFramer.MSG_SET_LEGACY_MUTE, byteArrayOf(if (muted) 1 else 0))
+    ).isSuccess
 
     suspend fun writeTo(out: OutputStream) {
         for (frame in frames) {
             val current = synchronized(this) {
-                (frame.generation == generation).also { if (it) pendingBytes -= frame.bytes.size }
+                val keep = frame.generation == generation || frame.type == BridgeSocketFramer.MSG_SET_LEGACY_MUTE
+                if (keep && frame.type == BridgeSocketFramer.MSG_TX_PCM) pendingBytes -= frame.bytes.size
+                keep
             }
             // Only this writer can issue the flush, so an in-flight frame always precedes it.
             if (current) BridgeSocketFramer.writeFrame(out, frame.type, frame.bytes)

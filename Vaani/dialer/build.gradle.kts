@@ -58,9 +58,9 @@ android.sourceSets.getByName("androidTest").assets.srcDir("schemas")
 ksp { arg("room.schemaLocation", file("schemas").absolutePath) }
 
 abstract class CompileCellularBridge @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
-    @get:InputFile
+    @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val source: RegularFileProperty
+    abstract val sources: ConfigurableFileCollection
 
     @get:Input
     abstract val ndkVersion: Property<String>
@@ -82,14 +82,16 @@ abstract class CompileCellularBridge @Inject constructor(private val exec: ExecO
         binary.parentFile.mkdirs()
         exec.exec {
             commandLine(compiler, "--target=aarch64-linux-android31", "-O2", "-Wall", "-Wextra",
-                "-fPIE", "-pie", "-Wl,-z,max-page-size=16384", "-s", source.get().asFile,
+                "-fPIE", "-pie", "-Wl,-z,max-page-size=16384", "-s", *sources.filter { it.extension == "c" }.files.toTypedArray(),
                 "-ldl", "-pthread", "-o", binary)
         }
     }
 }
 
 val compileCellularBridge by tasks.registering(CompileCellularBridge::class) {
-    source.set(rootProject.layout.projectDirectory.file("../uplink-cli/vaani_audio_bridge.c"))
+    sources.from(rootProject.layout.projectDirectory.dir("../uplink-cli").asFileTree.matching {
+        include("vaani_audio_bridge.c", "realme_xt_audio.c", "realme_xt_audio.h")
+    })
     ndkVersion.set("27.2.12479018")
     sdkDirectory.set(androidComponents.sdkComponents.sdkDirectory)
     assetsDirectory.set(layout.buildDirectory.dir("generated/cellularBridgeAssets"))

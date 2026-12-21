@@ -56,6 +56,12 @@ internal class ScheduledContinuation(
         store.forLiveCall(callId).filter { it.status == ScheduleStatus.CALLBACK_IN_PROGRESS }
     }
 
+    suspend fun ownsVerifiedAttempt(id: Long, revision: Long, callId: String): Boolean = mutex.withLock {
+        store.get(id)?.let {
+            it.revision == revision && it.status == ScheduleStatus.TELECOM_VERIFIED && it.progress.liveCallId == callId
+        } == true
+    }
+
     suspend fun closeByUser(id: Long, revision: Long, callId: String? = null) = mutex.withLock {
         val call = store.get(id) ?: return@withLock
         if (call.revision != revision) return@withLock

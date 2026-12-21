@@ -11,12 +11,15 @@ import com.kanhaji.vaani.domain.scheduling.ScheduledCallOwnership
 import com.kanhaji.vaani.domain.scheduling.ScheduledTelecom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import com.kanhaji.vaani.model.ActiveCallPhase
+import com.kanhaji.vaani.model.scheduling.CallTaskOrigin
 
 internal class ScheduledCallObserver(
     context: Context,
@@ -34,6 +37,7 @@ internal class ScheduledCallObserver(
     private val lifecycle = kotlinx.coroutines.channels.Channel<suspend () -> Unit>(kotlinx.coroutines.channels.Channel.UNLIMITED)
     private val answered = mutableSetOf<String>()
     private val seenActive = mutableSetOf<String>()
+    private val outgoing = mutableMapOf<String, Job>()
 
     init {
         scope.launch {
@@ -76,7 +80,12 @@ internal class ScheduledCallObserver(
         }
         answered.remove(id)
         parties.remove(id)
-        lifecycle.trySend { scheduler.continuation.endOutgoing(id, outcome); callbacks.ended(id) }
+        lifecycle.trySend {
+            outgoing.remove(id)?.cancel()
+            ai.cancelPrewarm(id)
+            scheduler.continuation.endOutgoing(id, outcome)
+            callbacks.ended(id)
+        }
     }
 
     private fun callId(call: Call) = "call_${call.details.creationTimeMillis}"
@@ -98,24 +107,40 @@ internal class ScheduledCallObserver(
             try {
                 val callId = "call_${details.creationTimeMillis}"
                 val task = scheduler.markTelecomVerified(verified.id, verified.revision, callId) ?: return@event
-                scope.launch { withContext(Dispatchers.Main.immediate) {
-                    val active = withTimeoutOrNull(180_000L) {
-                        controller.callState.first {
-                            it?.callId == callId && (it.phase == ActiveCallPhase.ACTIVE || it.phase == ActiveCallPhase.DISCONNECTED)
-                        }
-                    }
-                    if (active?.callId == callId && active.phase == ActiveCallPhase.ACTIVE) {
-                        val activation = when (task.origin) {
-                            com.kanhaji.vaani.model.scheduling.CallTaskOrigin.IMMEDIATE -> CallActivation.Immediate(task.draft, task.id, task.revision)
-                            com.kanhaji.vaani.model.scheduling.CallTaskOrigin.SCHEDULED -> CallActivation.Scheduled(task.draft, task.id, task.revision)
-                        }
-                        ai.startOnActiveCall(active, activation)
-                    }
-                } }
+                val activation = when (task.origin) {
+                    CallTaskOrigin.IMMEDIATE -> CallActivation.Immediate(task.draft, task.id, task.revision)
+                    CallTaskOrigin.SCHEDULED -> CallActivation.Scheduled(task.draft, task.id, task.revision)
+                }
+                monitorOutgoing(callId, activation) { scheduler.continuation.ownsVerifiedAttempt(task.id, task.revision, callId) }
             } catch (_: android.database.sqlite.SQLiteException) {
                 android.util.Log.w("ScheduledCall", "Could not record Telecom verification")
             }
         }
+    }
+
+    private fun monitorOutgoing(callId: String, activation: CallActivation, verified: suspend () -> Boolean) {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            var promoted = false
+            try {
+                withContext(Dispatchers.Main.immediate) {
+                    withTimeoutOrNull(180_000L) {
+                        val initial = controller.callState.first { it?.callId == callId } ?: return@withTimeoutOrNull
+                        if (initial.phase == ActiveCallPhase.DIALING) ai.prewarm(initial, activation, verified)
+                        val active = controller.callState.first {
+                            it?.callId != callId || it.phase != ActiveCallPhase.DIALING
+                        }
+                        if (active?.callId != callId || active.phase != ActiveCallPhase.ACTIVE || !verified()) return@withTimeoutOrNull
+                        promoted = true
+                        ai.startOnActiveCall(active, activation, verified)
+                    }
+                }
+            } finally {
+                if (!promoted) ai.cancelPrewarm(callId)
+                lifecycle.trySend { outgoing.remove(callId) }
+            }
+        }
+        outgoing[callId] = job
+        job.start()
     }
 
     companion object {

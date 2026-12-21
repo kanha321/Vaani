@@ -79,6 +79,7 @@ class VaaniSettingsViewModel(
     fun toggleMonitorLocally(enabled: Boolean) = repository.setMonitorLocally(enabled)
 
     fun toggleAutoMuteMic(enabled: Boolean) = repository.setAutoMuteMic(enabled)
+    fun toggleLegacyMicrophoneMute(enabled: Boolean) = repository.setLegacyMicrophoneMute(enabled)
 
     fun showAutoAnswerDelayDialog(show: Boolean) {
         dialogState.value = dialogState.value.copy(showAutoAnswerDelayDialog = show)

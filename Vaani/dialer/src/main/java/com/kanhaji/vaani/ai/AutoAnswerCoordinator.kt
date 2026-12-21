@@ -3,6 +3,7 @@ package com.kanhaji.vaani.ai
 import com.kanhaji.core.common.coroutines.AppDispatchers
 import com.kanhaji.vaani.data.VaaniConstants
 import com.kanhaji.vaani.domain.AutoAnswerPolicy
+import com.kanhaji.vaani.domain.CallActivation
 import com.kanhaji.vaani.domain.GeminiLogger
 import com.kanhaji.vaani.domain.GeminiSettingsRepository
 import com.kanhaji.vaani.model.ActiveCallPhase
@@ -30,18 +31,29 @@ class AutoAnswerCoordinator(
     dispatchers: AppDispatchers,
     private val logger: GeminiLogger = GeminiLogger.NoOp
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
+    private val scope = CoroutineScope(SupervisorJob() + dispatchers.main)
     private val _state = MutableStateFlow(AutoAnswerUiState())
     val state: StateFlow<AutoAnswerUiState> = _state.asStateFlow()
 
     private val suppressedCallIds = HashSet<String>()
     private var trackedCallId: String? = null
     private var countdownJob: Job? = null
+    @Volatile private var pickupCallId: String? = null
+    @Volatile private var otherCallActive = false
 
     @Volatile
     private var latestRingingCall: ActiveCallState? = null
 
+    init {
+        scope.launch {
+            settingsRepository.config.collect { config ->
+                if (!AutoAnswerPolicy.shouldAutoAnswer(latestRingingCall, config, otherCallActive, isDismissed = false))
+                    clearActiveCountdown()
+            }
+        }
+    }
     fun onCallStateUpdated(call: ActiveCallState?, hasOtherActiveCall: Boolean) {
+        otherCallActive = hasOtherActiveCall
         if (call == null || call.phase == ActiveCallPhase.DISCONNECTED) {
             onNoCalls()
             return
@@ -53,6 +65,11 @@ class AutoAnswerCoordinator(
         }
         latestRingingCall = call
         val config = settingsRepository.config.value
+        if (pickupCallId == call.callId) {
+            if (!AutoAnswerPolicy.shouldAutoAnswer(call, config, hasOtherActiveCall, isDismissed = false))
+                clearActiveCountdown()
+            return
+        }
         val eligible = AutoAnswerPolicy.shouldAutoAnswer(
             call = call,
             config = config,
@@ -68,36 +85,34 @@ class AutoAnswerCoordinator(
         if (trackedCallId == call.callId && countdownJob?.isActive == true) return
         startCountdown(call, config.autoAnswerDelaySeconds)
     }
-
     fun cancelForCurrentCall() {
-        trackedCallId?.let { suppressedCallIds.add(it) }
+        (trackedCallId ?: pickupCallId)?.let { suppressedCallIds.add(it) }
         logger.d(VaaniConstants.TAG_GEMINI, "Auto-answer cancelled by user for call=$trackedCallId")
         clearActiveCountdown()
     }
-
-    fun markHandled(callId: String?) {
+    fun markHandled(callId: String?, keepPrewarm: Boolean = false) {
         if (!callId.isNullOrBlank()) suppressedCallIds.add(callId)
-        if (trackedCallId == callId || callId == null) clearActiveCountdown()
+        if (trackedCallId == callId || pickupCallId == callId || callId == null) clearActiveCountdown(keepPrewarm)
     }
-
     fun onNoCalls() {
         latestRingingCall = null
         clearActiveCountdown()
         suppressedCallIds.clear()
     }
-
     private fun startCountdown(call: ActiveCallState, delaySeconds: Int) {
         clearActiveCountdown()
         val total = delaySeconds.coerceIn(0, 30)
-        if (total == 0) {
-            triggerAnswer(call)
-            return
-        }
         trackedCallId = call.callId
         logger.d(VaaniConstants.TAG_GEMINI, "Auto-answer armed for call=${call.callId} (${total}s)")
         countdownJob = scope.launch {
+            if (total == 0) aiOrchestrator.prewarm(call, CallActivation.Unanswered)
             for (sec in total downTo 1) {
                 _state.value = AutoAnswerUiState(call.callId, sec, total)
+                if (sec == minOf(total, AUTO_ANSWER_WARM_SECONDS)) {
+                    latestRingingCall?.takeIf { it.callId == call.callId }?.let {
+                        aiOrchestrator.prewarm(it, CallActivation.Unanswered)
+                    }
+                }
                 delay(1_000L)
             }
             val current = latestRingingCall ?: call
@@ -108,19 +123,28 @@ class AutoAnswerCoordinator(
             }
         }
     }
-
     private fun triggerAnswer(call: ActiveCallState) {
         suppressedCallIds.add(call.callId)
-        clearActiveCountdown()
+        clearActiveCountdown(keepPrewarm = true)
+        pickupCallId = call.callId
         logger.d(VaaniConstants.TAG_GEMINI, "Auto-answering call=${call.callId} with Gemini")
         audioDiagnostics.detachForHandoff()
-        aiOrchestrator.answerWithGemini(call, com.kanhaji.vaani.domain.CallActivation.Unanswered)
+        aiOrchestrator.answerWithGemini(call, CallActivation.Unanswered, autoEligible = {
+            pickupCallId == call.callId && latestRingingCall?.let {
+                it.callId == call.callId && AutoAnswerPolicy.shouldAutoAnswer(
+                    it, settingsRepository.config.value, otherCallActive, isDismissed = false
+                )
+            } == true
+        })
     }
 
-    private fun clearActiveCountdown() {
+    private fun clearActiveCountdown(keepPrewarm: Boolean = false) {
+        if (!keepPrewarm) (trackedCallId ?: pickupCallId)?.let(aiOrchestrator::cancelPrewarm)
+        if (!keepPrewarm) pickupCallId?.let(aiOrchestrator::cancelAutoPickup)
         countdownJob?.cancel()
         countdownJob = null
         trackedCallId = null
+        pickupCallId = null
         _state.value = AutoAnswerUiState()
     }
 }

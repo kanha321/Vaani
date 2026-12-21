@@ -49,9 +49,10 @@ class InCallViewModel(
         aiOrchestrator.state,
         audioDiagnostics.state,
         autoAnswerCoordinator.state,
-        recorderCoordinator.state
-    ) { aiSession, diag, autoAns, rec ->
-        listOf(aiSession, diag, autoAns, rec)
+        recorderCoordinator.state,
+        aiOrchestrator.legacyMicrophoneMuted
+    ) { aiSession, diag, autoAns, rec, legacyMuted ->
+        listOf(aiSession, diag, autoAns, rec, legacyMuted)
     }
 
     val uiState: StateFlow<InCallUiState> = combine(
@@ -63,8 +64,11 @@ class InCallViewModel(
         val diag = g[1] as AudioDiagnosticsState
         val autoAns = g[2] as com.kanhaji.vaani.ai.AutoAnswerUiState
         val rec = g[3] as CallRecordingUiState
+        val call = base.call
+        val legacyMuted = (g[4] as Boolean?).takeIf { aiSession.activeCallId == call?.callId }
         val secLeft = if (autoAns.targetCallId != null && autoAns.targetCallId == base.call?.callId) autoAns.secondsRemaining else null
         base.copy(
+            call = if (call != null && legacyMuted != null) call.copy(isMuted = legacyMuted) else call,
             aiSession = aiSession, diagnostics = diag, recording = rec, hasGeminiKey = hasKey,
             autoAnswerSecondsLeft = secLeft, autoAnswerTotalSeconds = if (secLeft != null) autoAns.totalSeconds else 0
         )
@@ -74,7 +78,7 @@ class InCallViewModel(
 
     fun answerWithGemini() {
         val call = callController.callState.value ?: return
-        autoAnswerCoordinator.markHandled(call.callId)
+        autoAnswerCoordinator.markHandled(call.callId, keepPrewarm = true)
         audioDiagnostics.detachForHandoff(); aiOrchestrator.answerWithGemini(call)
     }
 
@@ -120,7 +124,9 @@ class InCallViewModel(
         callController.rejectOrDisconnect()
     }
 
-    fun toggleMute() = callController.toggleMute()
+    fun toggleMute() {
+        if (!aiOrchestrator.handleLegacyMuteButton()) callController.toggleMute()
+    }
     fun toggleHold() = callController.toggleHold()
     fun toggleKeypad() { showKeypadFlow.value = !showKeypadFlow.value }
     fun setAudioRouteDialogVisible(visible: Boolean) { showAudioDialogFlow.value = visible }

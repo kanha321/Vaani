@@ -24,6 +24,11 @@ internal class CallbackCoordinator(
     suspend fun activation(callId: String, fallback: CallActivation): CallActivation {
         if (!parties.get(callId).let { it != null && it.incoming }) return fallback
         ringing(callId)
+        return preparedActivation(callId, fallback)
+    }
+
+    suspend fun preparedActivation(callId: String, fallback: CallActivation): CallActivation {
+        if (parties.get(callId)?.incoming != true) return fallback
         val tasks = scheduler.continuation.candidates(callId)
         return if (tasks.isEmpty()) fallback else CallActivation.Callback(tasks)
     }

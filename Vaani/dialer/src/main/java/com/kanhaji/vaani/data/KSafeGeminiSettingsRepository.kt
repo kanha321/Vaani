@@ -22,6 +22,7 @@ class KSafeGeminiSettingsRepository(
         private const val KEY_PROMPT = "vaani_gemini_system_prompt"
         private const val KEY_MONITOR = "vaani_gemini_monitor_locally"
         private const val KEY_AUTO_MUTE = "vaani_gemini_auto_mute_mic"
+        private const val KEY_LEGACY_MUTE = "vaani_legacy_microphone_mute"
         private const val KEY_AUTO_ANSWER = "vaani_gemini_auto_answer_enabled"
         private const val KEY_AUTO_ANSWER_DELAY = "vaani_gemini_auto_answer_delay_sec"
         private const val KEY_AUTO_ANSWER_SCOPE = "vaani_gemini_auto_answer_scope"
@@ -39,10 +40,7 @@ class KSafeGeminiSettingsRepository(
 
     override fun saveApiKey(apiKey: String) {
         val cleaned = apiKey.trim()
-        if (cleaned.isEmpty()) {
-            clearApiKey()
-            return
-        }
+        if (cleaned.isEmpty()) return clearApiKey()
         kSafeProvider.secure.putDirect(KEY_API_KEY, cleaned)
         _config.value = loadConfig()
     }
@@ -91,6 +89,10 @@ class KSafeGeminiSettingsRepository(
         kSafeProvider.prefs.putDirect(KEY_AUTO_MUTE, enabled)
         _config.value = loadConfig()
     }
+    override fun setLegacyMicrophoneMute(enabled: Boolean) {
+        kSafeProvider.prefs.putDirect(KEY_LEGACY_MUTE, enabled)
+        _config.value = loadConfig()
+    }
     override fun setAutoAnswerEnabled(enabled: Boolean) {
         kSafeProvider.prefs.putDirect(KEY_AUTO_ANSWER, enabled)
         _config.value = loadConfig()
@@ -124,7 +126,7 @@ class KSafeGeminiSettingsRepository(
         val delaySec = prefs.getDirect(KEY_AUTO_ANSWER_DELAY, GeminiConfig.DEFAULT_AUTO_ANSWER_DELAY_SECONDS)
             .coerceIn(GeminiConfig.MIN_AUTO_ANSWER_DELAY_SECONDS, GeminiConfig.MAX_AUTO_ANSWER_DELAY_SECONDS)
         return GeminiConfig(
-            apiKeyMasked = maskKey(rawKey),
+            apiKeyMasked = if (rawKey.isEmpty()) "" else "••••" + rawKey.takeLast(4).takeIf { rawKey.length > 4 }.orEmpty(),
             hasApiKey = rawKey.isNotEmpty(),
             modelId = prefs.getDirect(KEY_MODEL, GeminiConfig.DEFAULT_MODEL),
             thinkingLevel = prefs.getDirect(KEY_THINKING, GeminiConfig.DEFAULT_THINKING_LEVEL),
@@ -137,15 +139,12 @@ class KSafeGeminiSettingsRepository(
             callReferenceIds = prefs.getDirect(KEY_CALL_REFERENCES, "").split(",").filter(String::isNotBlank).toSet(),
             monitorLocally = prefs.getDirect(KEY_MONITOR, false),
             autoMuteMic = prefs.getDirect(KEY_AUTO_MUTE, true),
+            legacyMicrophoneMute = prefs.getDirect(KEY_LEGACY_MUTE, false),
             autoAnswerEnabled = prefs.getDirect(KEY_AUTO_ANSWER, false),
             autoAnswerDelaySeconds = delaySec,
             autoAnswerScope = parsedScope,
             autoRecordCalls = prefs.getDirect(KEY_AUTO_RECORD, false),
             recordingDirUri = prefs.getDirect(KEY_RECORDING_DIR, "").takeIf { it.isNotBlank() }
         )
-    }
-    private fun maskKey(key: String): String {
-        if (key.isEmpty()) return ""
-        return if (key.length <= 4) "••••" else "••••${key.takeLast(4)}"
     }
 }

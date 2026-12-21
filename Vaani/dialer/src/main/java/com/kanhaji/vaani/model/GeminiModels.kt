@@ -22,7 +22,8 @@ data class GeminiConfig(
     val autoRecordCalls: Boolean = false,
     val recordingDirUri: String? = null,
     val callReferenceIds: Set<String> = emptySet(),
-    val usePreviousCallTranscripts: Boolean = false
+    val usePreviousCallTranscripts: Boolean = false,
+    val legacyMicrophoneMute: Boolean = false
 ) {
     companion object {
         const val DEFAULT_MODEL = "gemini-4-live"

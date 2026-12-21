@@ -58,6 +58,7 @@ interface GeminiSettingsRepository {
     fun setUsePreviousCallTranscripts(enabled: Boolean) = Unit
     fun setMonitorLocally(enabled: Boolean)
     fun setAutoMuteMic(enabled: Boolean)
+    fun setLegacyMicrophoneMute(enabled: Boolean)
     fun setAutoAnswerEnabled(enabled: Boolean)
     fun updateAutoAnswerDelaySeconds(seconds: Int)
     fun updateAutoAnswerScope(scope: AutoAnswerScope)
@@ -67,22 +68,29 @@ interface GeminiSettingsRepository {
 
 enum class BridgeMode(val cliArg: String) {
     DUPLEX("duplex"),
+    DUPLEX_LEGACY_MUTE("duplex-legacy-mute"),
     TX_ONLY("tx"),
     RX_ONLY("rx"),
     RECORD_UL_DL("record")
 }
 
 interface CallAudioBridge {
+    val supportsPhysicalMicAutoMute: Boolean get() = true
+    val supportsLegacyMicrophoneMute: Boolean get() = false
+    val legacyMicrophoneMuted: Flow<Boolean?> get() = kotlinx.coroutines.flow.flowOf(null)
     val rxPcm16k: Flow<ByteArray>
     val errors: Flow<String>
     val isConnected: StateFlow<Boolean>
     suspend fun start(mode: BridgeMode = BridgeMode.DUPLEX): DialerResult<Unit>
     fun enqueueTx48k(pcm48k: ByteArray)
     fun flushTx()
+    fun toggleLegacyMicrophoneMute(): Boolean = false
     suspend fun stop()
 }
 
 interface GeminiLiveClient {
+    val isConnected: Boolean get() = true
+    fun setCellularActive(active: Boolean) = Unit
     val events: Flow<GeminiServerEvent>
     suspend fun connect(apiKey: String, setup: GeminiSetupConfig): DialerResult<Unit>
     suspend fun sendAudio16k(pcm16k: ByteArray)

@@ -78,6 +78,9 @@ class FakeGeminiSettingsRepository(
     override fun setAutoMuteMic(enabled: Boolean) {
         _config.update { it.copy(autoMuteMic = enabled) }
     }
+    override fun setLegacyMicrophoneMute(enabled: Boolean) {
+        _config.update { it.copy(legacyMicrophoneMute = enabled) }
+    }
 
     override fun setAutoAnswerEnabled(enabled: Boolean) {
         _config.update { it.copy(autoAnswerEnabled = enabled) }
@@ -105,6 +108,8 @@ class FakeGeminiSettingsRepository(
 }
 
 class FakeCallAudioBridge : CallAudioBridge {
+    override var supportsPhysicalMicAutoMute = true
+    override var supportsLegacyMicrophoneMute = false
     private val _rx = MutableSharedFlow<ByteArray>(extraBufferCapacity = 32)
     override val rxPcm16k: Flow<ByteArray> = _rx.asSharedFlow()
     private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -151,6 +156,7 @@ class FakeGeminiLiveClient : GeminiLiveClient {
     override val events: Flow<GeminiServerEvent> = _events.asSharedFlow()
 
     var connectResult: DialerResult<Unit> = DialerResult.Success(Unit)
+    var awaitSetup: suspend () -> Unit = {}
     val connectCalls = mutableListOf<Pair<String, GeminiSetupConfig>>()
     val sentAudio16k = mutableListOf<ByteArray>()
     val sentGreetings = mutableListOf<String>()
@@ -161,6 +167,7 @@ class FakeGeminiLiveClient : GeminiLiveClient {
 
     override suspend fun connect(apiKey: String, setup: GeminiSetupConfig): DialerResult<Unit> {
         connectCalls.add(apiKey to setup)
+        awaitSetup()
         return connectResult
     }
 

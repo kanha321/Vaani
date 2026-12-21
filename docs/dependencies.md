@@ -39,6 +39,7 @@ Core libraries aligned with `singularity` and `core-framework` (no Hilt / annota
 |---|---|---|
 | **makedepends** | `/data/data/com.termux/files/usr/bin/clang` (`clang-21`) | On-device arm64 compilation of `uplink_play.c` and `vaani_audio_bridge.c` via `uplink-cli/install.sh` |
 | **depends (Runtime)** | `/vendor/lib64/libpalclient.so` + `vendor.qti.hardware.pal@1.0::IPAL/default` | Qualcomm PAL HIDL client for opening `PAL_STREAM_VOICE_CALL_MUSIC` (`PCM114`, uplink) and `PAL_STREAM_VOICE_CALL_RECORD` (`DL_ONLY`, downlink) |
+| **depends (RMX1921 runtime)** | `/system/lib64/libtinyalsa.so` and ALSA card 0 | KernelSU Next bridge uses MultiMedia9 playback and the vendor HAL's MultiMedia1 capture route for SIM 1 |
 | **optdepends (Runtime)** | `/data/data/com.termux/files/usr/bin/ffmpeg` (`8.0.1`) | Optional wrapper decoding in `uplink_play.sh` for MP3/M4A/OGG/OPUS/FLAC inputs |
 
 ---

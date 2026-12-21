@@ -49,7 +49,7 @@ class InCallViewModelTest {
             callController = controller,
             settingsRepository = settingsRepo,
             audioBridge = bridge,
-            geminiClient = FakeGeminiLiveClient(),
+            clientFactory = { FakeGeminiLiveClient() },
             localMonitor = monitor,
             dispatchers = dispatchers
         )

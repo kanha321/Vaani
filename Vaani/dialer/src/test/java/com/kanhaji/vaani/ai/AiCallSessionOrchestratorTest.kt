@@ -38,6 +38,100 @@ class AiCallSessionOrchestratorTest {
     )
 
     @Test
+    fun startOnActiveCall_withVerifiedWarmOutgoingSession_reusesConnectionWithoutEarlyAudio() = runTest {
+        val dialing = ringingCall().copy(phase = ActiveCallPhase.DIALING)
+        val controller = FakeCallController().apply { setActiveCall(dialing) }
+        val bridge = FakeCallAudioBridge()
+        val client = FakeGeminiLiveClient()
+        val ai = createOrchestrator(controller, bridge = bridge, client = client)
+        val draft = com.kanhaji.vaani.model.scheduling.ScheduleDraft(
+            dialing.number, 1, 0, 1_000, "UTC", "Ask about the parcel", "", "", "", 1, false
+        )
+        val activation = com.kanhaji.vaani.domain.CallActivation.Immediate(draft, 17, 1)
+
+        ai.prewarm(dialing, activation)
+        assertThat(client.connectCalls).hasSize(1)
+        assertThat(bridge.startCount).isEqualTo(0)
+        assertThat(client.sentAudio16k).isEmpty()
+        assertThat(client.sentGreetings).isEmpty()
+        val active = dialing.copy(phase = ActiveCallPhase.ACTIVE)
+        controller.setActiveCall(active)
+        ai.startOnActiveCall(active, activation)
+
+        assertThat(client.connectCalls).hasSize(1)
+        assertThat(bridge.startCount).isEqualTo(1)
+        ai.stopSession()
+    }
+
+    @Test
+    fun startOnActiveCall_whenVerifiedAttemptWasCancelled_doesNotActivatePreparedSession() = runTest {
+        val dialing = ringingCall().copy(phase = ActiveCallPhase.DIALING)
+        val controller = FakeCallController().apply { setActiveCall(dialing) }
+        val bridge = FakeCallAudioBridge()
+        val client = FakeGeminiLiveClient()
+        val ai = createOrchestrator(controller, bridge = bridge, client = client)
+        val draft = com.kanhaji.vaani.model.scheduling.ScheduleDraft(
+            dialing.number, 1, 0, 1_000, "UTC", "Ask about the parcel", "", "", "", 1, false
+        )
+        val activation = com.kanhaji.vaani.domain.CallActivation.Scheduled(draft, 17, 1)
+
+        ai.prewarm(dialing, activation)
+        val active = dialing.copy(phase = ActiveCallPhase.ACTIVE)
+        controller.setActiveCall(active)
+        ai.startOnActiveCall(active, activation) { false }
+
+        assertThat(client.connectCalls).hasSize(1)
+        assertThat(client.disconnectCount).isEqualTo(1)
+        assertThat(bridge.startCount).isEqualTo(0)
+    }
+
+    @Test
+    fun startOnActiveCall_whenCallMuteSilencesUplink_keepsMicUnmuted() = runTest {
+        val active = ringingCall().copy(phase = ActiveCallPhase.ACTIVE)
+        val controller = FakeCallController().apply { setActiveCall(active) }
+        val settings = FakeGeminiSettingsRepository().apply { setAutoMuteMic(true) }
+        val bridge = FakeCallAudioBridge().apply { supportsPhysicalMicAutoMute = false }
+        val session = createOrchestrator(controller, settingsRepo = settings, bridge = bridge)
+
+        session.startOnActiveCall(active)
+
+        assertThat(session.state.value.status).isEqualTo(AiCallStatus.LISTENING)
+        assertThat(controller.callState.value?.isMuted).isFalse()
+        session.stopSession()
+    }
+
+    @Test
+    fun startOnActiveCall_withLegacyMuteEnabled_usesNativeMuteInsteadOfTelecomMute() = runTest {
+        val active = ringingCall().copy(phase = ActiveCallPhase.ACTIVE)
+        val controller = FakeCallController().apply { setActiveCall(active) }
+        val settings = FakeGeminiSettingsRepository().apply { setLegacyMicrophoneMute(true) }
+        val bridge = FakeCallAudioBridge().apply {
+            supportsPhysicalMicAutoMute = false
+            supportsLegacyMicrophoneMute = true
+        }
+        val session = createOrchestrator(controller, settingsRepo = settings, bridge = bridge)
+
+        session.startOnActiveCall(active)
+
+        assertThat(bridge.lastStartMode).isEqualTo(com.kanhaji.vaani.domain.BridgeMode.DUPLEX_LEGACY_MUTE)
+        assertThat(controller.callState.value?.isMuted).isFalse()
+        session.stopSession()
+    }
+
+    @Test
+    fun startOnActiveCall_whenRealmeCallIsMuted_reportsHowToStart() = runTest {
+        val active = ringingCall().copy(phase = ActiveCallPhase.ACTIVE, isMuted = true)
+        val controller = FakeCallController().apply { setActiveCall(active) }
+        val bridge = FakeCallAudioBridge().apply { supportsPhysicalMicAutoMute = false }
+        val session = createOrchestrator(controller, bridge = bridge)
+
+        session.startOnActiveCall(active)
+
+        assertThat(session.state.value.errorMessage).contains("Unmute this call")
+        assertThat(bridge.startCount).isEqualTo(0)
+    }
+
+    @Test
     fun startOnActiveCall_verifiedSchedule_loadsTaskBeforeOpeningConversation() = runTest {
         val active = ringingCall().copy(phase = ActiveCallPhase.ACTIVE)
         val controller = FakeCallController().apply { setActiveCall(active) }
@@ -113,7 +207,7 @@ class AiCallSessionOrchestratorTest {
         callController = callController,
         settingsRepository = settingsRepo,
         audioBridge = bridge,
-        geminiClient = client,
+        clientFactory = { client },
         localMonitor = monitor,
         dispatchers = TestDispatchers(mainDispatcherRule.testDispatcher),
         clockMs = { 5_000L }
@@ -236,7 +330,7 @@ class AiCallSessionOrchestratorTest {
             callController = controller,
             settingsRepository = FakeGeminiSettingsRepository(),
             audioBridge = bridge,
-            geminiClient = client,
+            clientFactory = { client },
             localMonitor = FakeLocalMonitor(),
             dispatchers = TestDispatchers(UnconfinedTestDispatcher(testScheduler)),
             logger = logger,
@@ -290,7 +384,7 @@ class AiCallSessionOrchestratorTest {
             callController = controller,
             settingsRepository = FakeGeminiSettingsRepository(),
             audioBridge = FakeCallAudioBridge(),
-            geminiClient = client,
+            clientFactory = { client },
             localMonitor = FakeLocalMonitor(),
             dispatchers = TestDispatchers(UnconfinedTestDispatcher(testScheduler)),
             clockMs = { testScheduler.currentTime },
@@ -317,7 +411,7 @@ class AiCallSessionOrchestratorTest {
             callController = controller,
             settingsRepository = FakeGeminiSettingsRepository(),
             audioBridge = FakeCallAudioBridge(),
-            geminiClient = client,
+            clientFactory = { client },
             localMonitor = FakeLocalMonitor(),
             dispatchers = TestDispatchers(UnconfinedTestDispatcher(testScheduler)),
             clockMs = { testScheduler.currentTime }

@@ -2,8 +2,14 @@
 set -eu
 
 [ "$(id -u)" = 0 ] || exit 10
-[ "$(getprop ro.board.platform)" = taro ] &&
-    [ -r /vendor/lib64/libpalclient.so ] || exit 11
+case "$(getprop ro.board.platform)" in
+    taro) [ -r /vendor/lib64/libpalclient.so ] || exit 11 ;;
+    sdm710)
+        [ "$(getprop ro.product.device)" = RMX1921 ] &&
+            [ -r /system/lib64/libtinyalsa.so ] || exit 11
+        ;;
+    *) exit 11 ;;
+esac
 
 target=$1
 digest=$2

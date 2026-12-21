@@ -70,6 +70,7 @@ fun VaaniSettingsScreen(
                 onEditPrompt = { navigator.navigate(com.kanhaji.vaani.navigation.InstructionsNavScreen) },
                 onToggleMonitor = vaaniViewModel::toggleMonitorLocally,
                 onToggleAutoMute = vaaniViewModel::toggleAutoMuteMic,
+                onToggleLegacyMute = vaaniViewModel::toggleLegacyMicrophoneMute,
                 onToggleAutoAnswer = vaaniViewModel::toggleAutoAnswer,
                 onEditAutoAnswerDelay = { vaaniViewModel.showAutoAnswerDelayDialog(true) },
                 onEditAutoAnswerScope = { vaaniViewModel.showAutoAnswerScopeDialog(true) },

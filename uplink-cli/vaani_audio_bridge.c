@@ -6,15 +6,18 @@
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/system_properties.h>
 #include <sys/un.h>
 #include <unistd.h>
 #include <time.h>
+#include "realme_xt_audio.h"
 
 #define PAL_LIB_PATH "/vendor/lib64/libpalclient.so"
 #define PAL_STREAM_VOICE_CALL_MUSIC 7
@@ -37,6 +40,10 @@
 #define MSG_FLUSH  0x03
 #define MSG_STOP   0x04
 #define MSG_ERROR  0x05
+#define MSG_READY  0x06
+#define MSG_READY_LEGACY_MUTE 0x0a
+#define MSG_SET_LEGACY_MUTE 0x08
+#define MSG_LEGACY_MUTE_STATE 0x09
 
 #define MODE_DUPLEX 0
 #define MODE_TX     1
@@ -94,9 +101,10 @@ static fn_pal_stream_close p_close;
 static fn_android_log p_alog;
 
 static volatile sig_atomic_t g_stop = 0;
-static volatile int g_tx_done = 1;
-static volatile int g_rx_done = 1;
+static atomic_int g_tx_done = 1;
+static atomic_int g_rx_done = 1;
 static int g_rec_dir = REC_DIR_DL_ONLY;
+static int g_xt;
 static int g_devnull = -1;
 static int g_sock = -1;
 static pthread_mutex_t g_sock_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -230,7 +238,7 @@ static uint32_t downsample_48k_to_16k(const int16_t *in48, uint32_t n48, int16_t
 }
 
 static void *tx_worker(void *arg) {
-    (void)arg;
+    struct xt_stream *xt = arg;
     struct pal_stream_attributes attr;
     memset(&attr, 0, sizeof(attr));
     attr.type = PAL_STREAM_VOICE_CALL_MUSIC;
@@ -239,23 +247,23 @@ static void *tx_worker(void *arg) {
     fill_cfg(&attr.out_media_config, TX_SR);
 
     uint64_t *st = NULL;
-    int rc = p_open(&attr, 0, NULL, 0, NULL, NULL, 0, &st);
-    if (rc != 0 || !st) {
+    int rc = g_xt ? 0 : p_open(&attr, 0, NULL, 0, NULL, NULL, 0, &st);
+    if (!g_xt && (rc != 0 || !st)) {
         char msg[160];
         snprintf(msg, sizeof(msg), "Uplink open failed (VOICE_CALL_MUSIC rc=%d): is a cellular call active?", rc);
         fail_with_error(msg); g_tx_done = 1; return NULL;
     }
-    if (p_vol) {
+    if (!g_xt && p_vol) {
         struct pal_volume_data vd = { .no_of_volpair = 1, .volume_pair = { { 1, 1.0f }, { 0, 0.0f } } };
         p_vol(st, &vd);
     }
-    if ((rc = p_start(st)) != 0) {
+    if (!g_xt && (rc = p_start(st)) != 0) {
         p_close(st);
         char msg[128];
         snprintf(msg, sizeof(msg), "Uplink start failed (VOICE_CALL_MUSIC rc=%d)", rc);
         fail_with_error(msg); g_tx_done = 1; return NULL;
     }
-    vlog(4, "tx_worker: VOICE_CALL_MUSIC started (48kHz)");
+    vlog(4, "tx_worker: %s started (48kHz)", g_xt ? "Realme XT MultiMedia9" : "VOICE_CALL_MUSIC");
 
     uint8_t pcm[TX_CHUNK_BYTES];
     uint64_t chunks = 0;
@@ -275,7 +283,9 @@ static void *tx_worker(void *arg) {
             buf.buffer = pcm + off;
             buf.size = sizeof(pcm) - off;
             buf.alloc_handle = g_devnull;
-            ssize_t w = p_write(st, &buf);
+            size_t bytes = buf.size;
+            if (g_xt && bytes > 480) bytes = 480;
+            ssize_t w = g_xt ? xt_audio_transfer(xt, buf.buffer, bytes) : p_write(st, &buf);
             if (w <= 0) {
                 if (!g_stop) fail_with_error("Uplink write ended unexpectedly");
                 break;
@@ -288,15 +298,14 @@ static void *tx_worker(void *arg) {
         if (chunks == 0) vlog(4, "tx_worker: first TX chunk written");
         chunks++;
     }
-    p_stop(st);
-    p_close(st);
+    if (!g_xt) { p_stop(st); p_close(st); }
     vlog(4, "tx_worker: stopped chunks=%llu", (unsigned long long)chunks);
     g_tx_done = 1;
     return NULL;
 }
 
 static void *rx_worker(void *arg) {
-    (void)arg;
+    struct xt_stream *xt = arg;
     struct pal_stream_attributes attr;
     memset(&attr, 0, sizeof(attr));
     attr.type = PAL_STREAM_VOICE_CALL_RECORD;
@@ -306,8 +315,8 @@ static void *rx_worker(void *arg) {
     fill_cfg(&attr.out_media_config, RX_HW_SR);
 
     uint64_t *st = NULL;
-    int rc = p_open(&attr, 0, NULL, 0, NULL, NULL, 0, &st);
-    if (rc != 0 || !st) {
+    int rc = g_xt ? 0 : p_open(&attr, 0, NULL, 0, NULL, NULL, 0, &st);
+    if (!g_xt && (rc != 0 || !st)) {
         char msg[220];
         if (rc == -22) {
             snprintf(msg, sizeof(msg), "Downlink blocked (rc=-22): another call recorder (such as BCR) holds VOICE_CALL_RECORD");
@@ -316,13 +325,14 @@ static void *rx_worker(void *arg) {
         }
         fail_with_error(msg); g_rx_done = 1; return NULL;
     }
-    if ((rc = p_start(st)) != 0) {
+    if (!g_xt && (rc = p_start(st)) != 0) {
         p_close(st);
         char msg[128];
         snprintf(msg, sizeof(msg), "Downlink start failed (VOICE_CALL_RECORD rc=%d)", rc);
         fail_with_error(msg); g_rx_done = 1; return NULL;
     }
-    vlog(4, "rx_worker: VOICE_CALL_RECORD started (48kHz->16kHz rec_dir=%d)", g_rec_dir);
+    vlog(4, "rx_worker: %s started (48kHz->16kHz rec_dir=%d)",
+         g_xt ? "Realme XT MultiMedia1" : "VOICE_CALL_RECORD", g_rec_dir);
 
     uint8_t pcm48[RX_HW_CHUNK_BYTES];
     int16_t pcm16[RX_OUT_CHUNK_BYTES / 2];
@@ -333,7 +343,7 @@ static void *rx_worker(void *arg) {
         buf.buffer = pcm48;
         buf.size = sizeof(pcm48);
         buf.alloc_handle = g_devnull;
-        ssize_t r = p_read(st, &buf);
+        ssize_t r = g_xt ? xt_audio_transfer(xt, buf.buffer, buf.size) : p_read(st, &buf);
         if (r <= 0) {
             if (!g_stop) fail_with_error("Downlink read ended unexpectedly");
             break;
@@ -343,8 +353,7 @@ static void *rx_worker(void *arg) {
         if (chunks == 0) vlog(4, "rx_worker: first RX chunk read r=%zd out16=%uB", r, n16 * 2);
         chunks++;
     }
-    p_stop(st);
-    p_close(st);
+    if (!g_xt) { p_stop(st); p_close(st); }
     vlog(4, "rx_worker: stopped chunks=%llu", (unsigned long long)chunks);
     g_rx_done = 1;
     return NULL;
@@ -368,6 +377,7 @@ static int connect_abstract_socket(const char *name) {
 int main(int argc, char **argv) {
     const char *sock_name = NULL;
     int mode = MODE_DUPLEX;
+    int legacy_mute = 0;
     int check_only = 0;
     static const struct option opts[] = {
         {"socket", required_argument, NULL, 's'},
@@ -383,14 +393,22 @@ int main(int argc, char **argv) {
             if (strcmp(optarg, "tx") == 0) mode = MODE_TX;
             else if (strcmp(optarg, "rx") == 0) { mode = MODE_RX; g_rec_dir = REC_DIR_DL_ONLY; }
             else if (strcmp(optarg, "record") == 0) { mode = MODE_RX; g_rec_dir = REC_DIR_UL_DL_MONO; }
+            else if (strcmp(optarg, "duplex-legacy-mute") == 0) legacy_mute = 1;
             else { mode = MODE_DUPLEX; g_rec_dir = REC_DIR_DL_ONLY; }
         } else return 2;
     }
     if (!sock_name && !check_only) return 2;
     if (getuid() != 0 && geteuid() != 0) { fprintf(stderr, "Error: must run as root\n"); return 1; }
 
+    char device[PROP_VALUE_MAX] = {0};
+    char platform[PROP_VALUE_MAX] = {0};
+    __system_property_get("ro.product.device", device);
+    __system_property_get("ro.board.platform", platform);
+    g_xt = strcmp(device, "RMX1921") == 0 && strcmp(platform, "sdm710") == 0;
+    if (legacy_mute && !g_xt) return 2;
+    if (g_xt && check_only) return xt_audio_check() == 0 ? 0 : 1;
     const char *old_ld = getenv("LD_LIBRARY_PATH");
-    if (!getenv("UPLINK_REEXEC") && (!old_ld || !strstr(old_ld, "/vendor/lib64"))) {
+    if (!g_xt && !getenv("UPLINK_REEXEC") && (!old_ld || !strstr(old_ld, "/vendor/lib64"))) {
         size_t len = strlen("/vendor/lib64") + (old_ld ? strlen(old_ld) + 2 : 1);
         char *new_ld = malloc(len);
         if (new_ld) {
@@ -411,16 +429,19 @@ int main(int argc, char **argv) {
     sigaction(SIGTERM, &sa, NULL);
 
     g_devnull = open("/dev/null", O_RDONLY);
-    void *lib = dlopen(PAL_LIB_PATH, RTLD_NOW);
-    if (g_devnull < 0 || !lib) { vlog(6, "dlopen/devnull failed"); return 1; }
+    void *lib = NULL;
+    if (!g_xt) {
+        lib = dlopen(PAL_LIB_PATH, RTLD_NOW);
+        if (g_devnull < 0 || !lib) { vlog(6, "dlopen/devnull failed"); return 1; }
 
-    p_init = dlsym(lib, "pal_init"); p_deinit = dlsym(lib, "pal_deinit");
-    p_open = dlsym(lib, "pal_stream_open"); p_start = dlsym(lib, "pal_stream_start");
-    p_write = dlsym(lib, "pal_stream_write"); p_read = dlsym(lib, "pal_stream_read");
-    p_vol = dlsym(lib, "pal_stream_set_volume"); p_stop = dlsym(lib, "pal_stream_stop");
-    p_close = dlsym(lib, "pal_stream_close");
-    if (!p_init || !p_open || !p_start || !p_write || !p_read || !p_stop || !p_close || p_init() != 0) {
-        vlog(6, "PAL init/dlsym failed"); return 1;
+        p_init = dlsym(lib, "pal_init"); p_deinit = dlsym(lib, "pal_deinit");
+        p_open = dlsym(lib, "pal_stream_open"); p_start = dlsym(lib, "pal_stream_start");
+        p_write = dlsym(lib, "pal_stream_write"); p_read = dlsym(lib, "pal_stream_read");
+        p_vol = dlsym(lib, "pal_stream_set_volume"); p_stop = dlsym(lib, "pal_stream_stop");
+        p_close = dlsym(lib, "pal_stream_close");
+        if (!p_init || !p_open || !p_start || !p_write || !p_read || !p_stop || !p_close || p_init() != 0) {
+            vlog(6, "PAL init/dlsym failed"); return 1;
+        }
     }
     if (check_only) {
         if (p_deinit) p_deinit();
@@ -432,9 +453,43 @@ int main(int argc, char **argv) {
     g_sock = connect_abstract_socket(sock_name);
     if (g_sock < 0) { vlog(6, "connect(%s): %s", sock_name, strerror(errno)); return 1; }
 
+    struct xt_stream *tx = NULL, *rx = NULL;
+    if (g_xt) {
+        if (mode != MODE_RX) tx = xt_audio_open(XT_TX);
+        if (mode != MODE_TX && (mode == MODE_RX || tx))
+            rx = xt_audio_open(g_rec_dir == REC_DIR_UL_DL_MONO ? XT_RECORD : XT_RX);
+        if ((mode != MODE_RX && !tx) || (mode != MODE_TX && !rx)) {
+            xt_audio_close(tx);
+            xt_audio_close(rx);
+            fail_with_error("Realme XT SIM 1 audio could not open. Close other call audio tools and try again.");
+            return 1;
+        }
+        if (legacy_mute && xt_audio_set_microphone_muted(tx, 1) != 0) {
+            xt_audio_close(tx);
+            xt_audio_close(rx);
+            fail_with_error("Realme XT legacy microphone mute could not be applied.");
+            return 1;
+        }
+        if (legacy_mute) vlog(4, "Realme XT legacy microphone mute applied");
+        uint8_t ready_frame = legacy_mute ? MSG_READY_LEGACY_MUTE : MSG_READY;
+        if (send_frame(g_sock, ready_frame, NULL, 0) != 0) {
+            xt_audio_close(tx);
+            xt_audio_close(rx);
+            return 1;
+        }
+    }
     pthread_t tx_th = 0, rx_th = 0;
-    if (mode != MODE_RX) { g_tx_done = 0; pthread_create(&tx_th, NULL, tx_worker, NULL); }
-    if (mode != MODE_TX) { g_rx_done = 0; pthread_create(&rx_th, NULL, rx_worker, NULL); }
+    int tx_started = 0, rx_started = 0;
+    if (mode != MODE_RX) {
+        g_tx_done = 0;
+        tx_started = pthread_create(&tx_th, NULL, tx_worker, tx) == 0;
+        if (!tx_started) { g_tx_done = 1; fail_with_error("Could not start the uplink worker"); }
+    }
+    if (mode != MODE_TX && !g_stop) {
+        g_rx_done = 0;
+        rx_started = pthread_create(&rx_th, NULL, rx_worker, rx) == 0;
+        if (!rx_started) { g_rx_done = 1; fail_with_error("Could not start the downlink worker"); }
+    }
 
     uint8_t *rx_buf = malloc(128 * 1024);
     uint64_t tx_frames = 0;
@@ -453,6 +508,13 @@ int main(int argc, char **argv) {
         } else if (type == MSG_FLUSH) {
             rb_flush();
             vlog(4, "ringFlush monotonicMs=%lld", monotonic_ms());
+        } else if (type == MSG_SET_LEGACY_MUTE && legacy_mute && len == 1 && rx_buf[0] <= 1) {
+            if (xt_audio_set_microphone_muted(tx, rx_buf[0]) != 0) {
+                fail_with_error("Realme XT could not change legacy microphone mute.");
+                break;
+            }
+            vlog(4, "Realme XT legacy microphone muted=%d", rx_buf[0]);
+            if (send_frame(g_sock, MSG_LEGACY_MUTE_STATE, rx_buf, 1) != 0) break;
         } else if (type == MSG_STOP) {
             g_stop = 1; break;
         }
@@ -462,11 +524,15 @@ int main(int argc, char **argv) {
     shutdown(g_sock, SHUT_RDWR);
     close(g_sock);
     for (int i = 0; i < 25 && (!g_tx_done || !g_rx_done); i++) usleep(20000);
-    if (mode != MODE_RX && g_tx_done) pthread_join(tx_th, NULL);
-    if (mode != MODE_TX && g_rx_done) pthread_join(rx_th, NULL);
+    if (tx_started && g_tx_done) pthread_join(tx_th, NULL);
+    if (rx_started && g_rx_done) pthread_join(rx_th, NULL);
+    if (g_tx_done) xt_audio_close(tx);
+    else xt_audio_restore_routes(tx);
+    if (g_rx_done) xt_audio_close(rx);
+    else xt_audio_restore_routes(rx);
     free(rx_buf);
     if (p_deinit) p_deinit();
-    dlclose(lib);
+    if (lib) dlclose(lib);
     if (loglib) dlclose(loglib);
     close(g_devnull);
     return 0;

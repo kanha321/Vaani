@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.WebSocket
@@ -40,12 +39,14 @@ class OkHttpGeminiLiveClient(
     private val socketLock = Any()
     private val manualClose = AtomicBoolean(false)
     private val reconnecting = AtomicBoolean(false)
-
     @Volatile private var activeSocket: WebSocket? = null
     @Volatile private var setupDeferred: CompletableDeferred<DialerResult<Unit>>? = null
     @Volatile private var latestHandle: String? = null
     @Volatile private var lastApiKey: String? = null
     @Volatile private var lastSetup: GeminiSetupConfig? = null
+    @Volatile private var cellularActive = true
+    override val isConnected: Boolean get() = activeSocket != null
+    override fun setCellularActive(active: Boolean) { cellularActive = active }
     override suspend fun connect(apiKey: String, setup: GeminiSetupConfig): DialerResult<Unit> =
         withContext(dispatchers.io) {
             closeSocketOnly()
@@ -109,12 +110,13 @@ class OkHttpGeminiLiveClient(
         logger.d(VaaniConstants.TAG_GEMINI, "socket=$attempt connecting rotation=${!replaceExisting}")
         val socket = wsClient.newWebSocket(Request.Builder().url(liveSocketUrl(endpointUrl, apiKey)).build(), listener)
         synchronized(socketLock) { if (replaceExisting) activeSocket = socket }
-        val result = withTimeoutOrNull(SETUP_TIMEOUT_MS) { deferred.await() }
-            ?: DialerResult.Failure(DialerError.PlatformFailure("Vaani Live setup timed out"))
-        if (result is DialerResult.Failure) socket.close(1000, "Setup failed")
-        return result
+        return socket.awaitGeminiSetup(deferred)
     }
     private fun handleGoAway() {
+        if (!cellularActive) {
+            activeSocket?.close(1000, "Preparation expired")
+            return
+        }
         val key = lastApiKey ?: return
         val setup = lastSetup ?: return
         val handle = latestHandle ?: run {
@@ -144,6 +146,5 @@ class OkHttpGeminiLiveClient(
         private val nextSocketAttempt = AtomicInteger()
         const val DEFAULT_ENDPOINT =
             "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
-        private const val SETUP_TIMEOUT_MS = 15_000L
     }
 }

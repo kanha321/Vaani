@@ -37,7 +37,6 @@ import com.kanhaji.vaani.routes.SuiteIntents
 import com.kanhaji.vaani.routes.SuiteRoute
 import com.kanhaji.vaani.routes.SuiteScreen
 import androidx.compose.material3.TextButton
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -67,6 +66,7 @@ fun ContactDetailScreen(contactId: String, viewModel: ContactDetailViewModel = k
     val listState = rememberLazyListState()
     SuiteScrollScaffold(
         title = contact?.displayName ?: "Contact details",
+        loading = state.isLoading,
         showBack = true,
         onBack = back,
         canExpand = { !listState.canScrollBackward },
@@ -80,7 +80,7 @@ fun ContactDetailScreen(contactId: String, viewModel: ContactDetailViewModel = k
     ) { innerPadding ->
         if (contact == null) {
             Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                if (state.isLoading) VaaniLoading("Loading contact")
+                if (state.isLoading) com.kanhaji.vaani.ui.components.VaaniLoadingScreen("Loading contact")
                 else Text("Contact not found", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
@@ -93,7 +93,6 @@ fun ContactDetailScreen(contactId: String, viewModel: ContactDetailViewModel = k
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (state.isLoading) item("loading") { VaaniLoading("Loading contact details") }
                 item("hero") {
                     ContactDetailHeroHeader(
                         contact = contact,
@@ -110,6 +109,9 @@ fun ContactDetailScreen(contactId: String, viewModel: ContactDetailViewModel = k
                     )
                 }
                 if (contact.phones.isNotEmpty()) {
+                    item("vaani-instructions") {
+                        com.kanhaji.vaani.ui.contacts.instructions.ContactInstructionCard(contact.lookupKey)
+                    }
                     item("phones") {
                         ContactPhonesCard(contact.phones, dial, openMessage) { num ->
                             context.copyPhoneToClipboard(num); shell.showSnackbar("Copied $num")

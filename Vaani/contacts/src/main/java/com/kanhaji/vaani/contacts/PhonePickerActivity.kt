@@ -24,7 +24,6 @@ import com.kanhaji.vaani.design.SuiteScrollScaffold
 import com.kanhaji.core.shell.ui.ShellScaffold
 import com.kanhaji.core.theme.composable.AppTheme
 import com.kanhaji.vaani.navigation.ContactsPermission
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import com.kanhaji.vaani.ui.components.VaaniOutlinedCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,6 +47,7 @@ class PhonePickerActivity : ComponentActivity() {
                                 val list by produceState<List<PhoneOption>?>(null) {
                                     value = withContext(Dispatchers.IO) { load() }
                                 }
+                                com.kanhaji.vaani.design.ReportScreenLoading(list == null)
                                 LazyColumn(
                                     state = listState,
                                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -57,8 +57,7 @@ class PhonePickerActivity : ComponentActivity() {
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    if (list == null) item { VaaniLoading("Loading phone numbers") }
-                                    else if (list.orEmpty().isEmpty()) item { Text("No phone numbers", Modifier.padding(16.dp)) }
+                                    if (list?.isEmpty() == true) item { Text("No phone numbers", Modifier.padding(16.dp)) }
                                     items(list.orEmpty(), key = { it.id }) { phone ->
                                         VaaniOutlinedCard(onClick = { select(phone) }, modifier = Modifier.fillMaxWidth()) {
                                             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {

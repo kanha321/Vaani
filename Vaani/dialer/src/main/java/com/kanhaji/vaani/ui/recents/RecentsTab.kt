@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanhaji.core.designsystem.animations.animatedListItem
 import com.kanhaji.vaani.ui.components.UndoSnackbarHost
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import com.kanhaji.vaani.ui.keypad.InlineKeypad
 import com.kanhaji.vaani.ui.keypad.KeypadViewModel
 import com.kanhaji.vaani.domain.keypadSearch
@@ -64,6 +63,8 @@ internal fun RecentsTab(
     var expandedKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val toggle: (String) -> Unit = { key -> expandedKey = key.takeUnless { it == expandedKey } }
     val entries = state.entries
+    val loading = isLoadingCallHistory || state.isRefreshing
+    com.kanhaji.vaani.design.ReportScreenLoading(loading)
     val zone = remember { ZoneId.systemDefault() }
     val today = LocalDate.now(zone)
     val dateGroups = remember(entries, zone) { groupCallsByDate(entries, zone) }
@@ -89,7 +90,6 @@ internal fun RecentsTab(
                 0
             }
             val leadingItems = 1 +
-                (if (isLoadingCallHistory || state.isRefreshing) 1 else 0) +
                 (if (state.errorMessage != null) 1 else 0)
             val listIndex = index + dateHeaderCount + leadingItems
             if (listIndex <= activeList.firstVisibleItemIndex) activeList.animateScrollToItem(listIndex)
@@ -106,7 +106,7 @@ internal fun RecentsTab(
             InlineKeypad(keypad, keypadViewModel, onCloseKeypad, Modifier.heightIn(max = maxHeight))
         }
     ) { listTop, listBottom ->
-        Box(Modifier.fillMaxSize()) {
+        com.kanhaji.vaani.design.SuitePullRefresh(loading, listTop, viewModel::refresh, enabled = !keypadOpen) {
             LazyColumn(
                 state = activeList,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -126,8 +126,7 @@ internal fun RecentsTab(
                         }
                     }
                 }
-                val loading = isLoadingCallHistory || state.isRefreshing
-                if (loading) item(key = "loading_calls") { VaaniLoading("Loading call history") }
+
                 state.errorMessage?.let { error -> item {
                     androidx.compose.material3.TextButton(viewModel::refresh) { androidx.compose.material3.Text("$error · Retry") }
                 } }

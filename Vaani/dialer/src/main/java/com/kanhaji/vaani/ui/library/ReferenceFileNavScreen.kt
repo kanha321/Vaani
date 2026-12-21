@@ -3,7 +3,6 @@ package com.kanhaji.vaani.ui.library
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,10 +43,10 @@ internal data class ReferenceFileNavScreen(val id: String) : NavScreen {
                 current, documents.mapNotNull { it.book }.distinct(), status, busy, expandable, model, finish
             )
         } else {
-            SuiteScrollScaffold("Edit reference", showBack = true, onBack = back, expandable = expandable) { padding ->
+            SuiteScrollScaffold("Edit reference", showBack = true, onBack = back, expandable = expandable, loading = status == null) { padding ->
                 Column(Modifier.padding(padding).padding(16.dp)) {
                     val error = status
-                    if (error == null) LinearProgressIndicator(Modifier.fillMaxWidth()) else Text(error)
+                    if (error != null) Text(error)
                 }
             }
         }

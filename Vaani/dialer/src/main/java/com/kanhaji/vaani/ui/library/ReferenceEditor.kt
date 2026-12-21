@@ -63,7 +63,7 @@ private fun ReferenceEditor(
     val scroll = key(document.id) { rememberScrollState() }
     BackHandler(enabled = busy) {}
     SuiteScrollScaffold(title = "Edit reference", showBack = true,
-        onBack = { if (!busy) onBack() }, expandable = expandable,
+        onBack = { if (!busy) onBack() }, expandable = expandable, loading = busy,
         canExpand = { !scroll.canScrollBackward }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp)) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 12.dp),

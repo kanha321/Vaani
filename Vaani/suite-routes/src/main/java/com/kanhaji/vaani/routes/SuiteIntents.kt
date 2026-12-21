@@ -1,13 +1,16 @@
 package com.kanhaji.vaani.routes
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.ContactsContract
 import android.provider.Telephony
+import android.window.SplashScreen
 
 object SuiteIntents {
     private const val ACTION = "com.kanhaji.vaani.action.OPEN_SCREEN_V1"
@@ -72,7 +75,10 @@ object SuiteIntents {
 
     private fun start(context: Context, intent: Intent): Boolean = try {
         if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        if (intent.action == ACTION && Build.VERSION.SDK_INT >= 33) {
+            val options = ActivityOptions.makeBasic().setSplashScreenStyle(SplashScreen.SPLASH_SCREEN_STYLE_ICON)
+            context.startActivity(intent, options.toBundle())
+        } else context.startActivity(intent)
         true
     } catch (_: ActivityNotFoundException) {
         false

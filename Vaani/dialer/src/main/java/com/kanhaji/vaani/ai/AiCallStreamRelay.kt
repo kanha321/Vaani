@@ -25,7 +25,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
 internal class AiCallStreamRelay(
     private val callController: CallController,
     private val audioBridge: CallAudioBridge,
@@ -49,6 +48,7 @@ internal class AiCallStreamRelay(
         onEndedByGemini: () -> Unit = {},
         onError: (String) -> Unit
     ) {
+        if (!context.maySend()) return
         if (!audioBridge.supportsPhysicalMicAutoMute && callController.callState.value?.isMuted == true) {
             onError("Unmute this call before starting Vaani. Call mute also silences Vaani on Realme XT.")
             return
@@ -101,8 +101,10 @@ internal class AiCallStreamRelay(
                     streamScope.cancel()
                 }
                 launch { audioBridge.errors.collect { msg -> onError(msg); streamScope.cancel(CancellationException(msg)) } }
+                launch { context.participantInvalidated.collect { streamScope.cancel() } }
                 launch {
                     audioBridge.rxPcm16k.collect { pcm ->
+                        if (!context.maySend()) { streamScope.cancel(); return@collect }
                         conversation.observe(pcm)
                         recorderCoordinator?.onAiCallerPcm16k(pcm)
                         geminiClient.sendAudio16k(pcm)
@@ -127,7 +129,7 @@ internal class AiCallStreamRelay(
                 }
                 launch {
                     conversation.open(activation) {
-                        isCurrentSession() && callController.callState.value?.let { it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE } == true
+                        context.maySend() && callController.callState.value?.let { it.callId == call.callId && it.phase == ActiveCallPhase.ACTIVE } == true
                     }
                 }
             }

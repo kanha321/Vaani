@@ -19,7 +19,6 @@ import com.kanhaji.vaani.domain.assistant.ContactMatcher
 import com.kanhaji.vaani.model.ContactPhone
 import com.kanhaji.vaani.ui.components.VaaniOutlinedButton
 import com.kanhaji.vaani.ui.components.VaaniOutlinedCard
-import com.kanhaji.vaani.ui.components.VaaniLoading
 
 @Composable
 internal fun ScheduleRecipientStep(
@@ -36,6 +35,7 @@ internal fun ScheduleRecipientStep(
     onSelect: (String, ContactPhone) -> Unit,
     onChangeRecipient: () -> Unit
 ) {
+    com.kanhaji.vaani.design.ReportScreenLoading(loading)
     val showExisting = selectedName == null && existingNumber.isNotBlank() && !searchOpen && query.isBlank()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selectedName != null || showExisting) {
@@ -66,8 +66,7 @@ internal fun ScheduleRecipientStep(
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search)
             )
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (loading) VaaniLoading("Searching contacts")
-            else if (query.trim().length >= 2 && suggestions.isEmpty()) {
+            if (!loading && query.trim().length >= 2 && suggestions.isEmpty()) {
                 Text(
                     "No close matches. Try another spelling.",
                     style = MaterialTheme.typography.bodySmall,

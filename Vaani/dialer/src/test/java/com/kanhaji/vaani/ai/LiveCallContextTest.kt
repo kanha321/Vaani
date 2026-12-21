@@ -2,6 +2,7 @@ package com.kanhaji.vaani.ai
 
 import com.kanhaji.vaani.domain.CallActivation
 import com.kanhaji.vaani.domain.CallContextTools
+import com.kanhaji.vaani.domain.ContactCallInstruction
 import com.kanhaji.vaani.domain.GeminiFunctionCall
 import com.kanhaji.vaani.domain.library.SessionReferences
 import com.kanhaji.vaani.model.ActiveCallPhase
@@ -19,6 +20,39 @@ import org.junit.Test
 class LiveCallContextTest {
     private val cfg = GeminiConfig(usePreviousCallTranscripts = true)
     private val call = ActiveCallState("call_1", "+919876543210", "Caller name", ActiveCallPhase.ACTIVE)
+
+    @Test fun setup_contactHasInstruction_appliesPrivatePreferenceWithNumberRedacted() {
+        val instruction = ContactCallInstruction("local-lookup-key", "Speak Hindi, and the number is +919999999999.")
+        val context = LiveCallContext(call, CallActivation.Handoff, cfg, true, contactInstruction = instruction)
+
+        val prompt = context.setup(SessionReferences(emptyList())).systemInstruction
+
+        assertTrue(prompt.contains("Speak Hindi"))
+        assertTrue(prompt.contains("ahead of general conversation preferences"))
+        assertTrue(prompt.contains("explicit task"))
+        assertFalse(prompt.contains("919999999999"))
+        assertFalse(prompt.contains("local-lookup-key"))
+    }
+
+    @Test fun setup_unmatchedCall_doesNotIncludePrivateContactPreferences() {
+        val context = LiveCallContext(call, CallActivation.Handoff, cfg, true)
+
+        assertFalse(context.setup(SessionReferences(emptyList())).systemInstruction.contains("Private owner preferences"))
+    }
+
+    @Test fun matches_contactKeyOrInstructionChanges_rejectsPreparedSession() {
+        fun setup(key: String, text: String): CellularSetup {
+            val instruction = ContactCallInstruction(key, text)
+            val context = LiveCallContext(call, CallActivation.Handoff, cfg, true, contactInstruction = instruction)
+            return CellularSetup("key", context.setup(SessionReferences(emptyList())), call.number, emptyList(), key)
+        }
+
+        val warm = setup("contact-a", "Speak Hindi")
+
+        assertTrue(warm.matches(setup("contact-a", "Speak Hindi")))
+        assertFalse(warm.matches(setup("contact-b", "Speak Hindi")))
+        assertFalse(warm.matches(setup("contact-a", "Speak English")))
+    }
 
     @Test fun setup_withHistoryOptIn_omitsCallerIdentityAndEnablesLookup() {
         val context = LiveCallContext(call, CallActivation.Handoff, cfg, true)

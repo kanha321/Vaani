@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanhaji.core.designsystem.animations.animatedListItem
 import com.kanhaji.vaani.design.SuiteScrollScaffold
 import com.kanhaji.vaani.ui.components.UndoSnackbarHost
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import com.kanhaji.vaani.ui.components.showUndoDeleteSnackbar
 import com.kanhaji.vaani.ui.transcripts.components.TranscriptSessionCard
 import kotlinx.coroutines.launch
@@ -62,6 +61,7 @@ fun TranscriptHistoryScreen(
 
     SuiteScrollScaffold(
         title = "AI Transcripts",
+        loading = loading || clearing,
         showBack = true,
         onBack = LocalSuiteBack.current,
         canExpand = { !listState.canScrollBackward },
@@ -72,8 +72,8 @@ fun TranscriptHistoryScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            if (loading || clearing) {
-                VaaniLoading(if (clearing) "Clearing transcripts" else "Loading transcripts", Modifier.padding(innerPadding))
+            if ((loading || clearing) && sessions.isEmpty()) {
+                com.kanhaji.vaani.ui.components.VaaniLoadingScreen("Loading transcripts", Modifier.padding(innerPadding))
             } else if (sessions.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -16,6 +16,7 @@ Complete record of build-time, runtime, optional, and hardware/system dependenci
 
 ## 2. Android Suite Dependencies (`depends`)
 
+- **Contact instructions:** vContacts uses the suite's Room and KSP versions for a separate private database excluded from backup and device transfer. A read-only provider uses `com.kanhaji.vaani.contacts.permission.READ_INSTRUCTIONS` with signature protection and accepts queries only from vDialer.
 - **Scheduled calls (vDialer):** AndroidX Room 2.8.4 with KSP 2.3.10 stores schedules and reminder history. The database is excluded from Android backup and device transfer.
 - **Scheduled call permissions:** `SCHEDULE_EXACT_ALARM` for user-approved reminders, `RECEIVE_BOOT_COMPLETED` for alarm reconciliation, and runtime `RECORD_AUDIO` for a foreground Gemini rehearsal.
 - **Personal Vaani Assistant voice input (vDialer):** Requires an Android on-device speech recognition service and an installed language model for speech input. On Android 13 and later, Vaani checks installed variants of the preferred language and can request a missing offline model. Uses the existing microphone permission and a package visibility query for Android speech recognition. Typed input works without a recognizer.

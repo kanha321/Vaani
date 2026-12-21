@@ -28,6 +28,8 @@ internal class ScheduledCallsViewModel(
     val dryRun = _dryRun.asStateFlow()
     private val _rehearsing = MutableStateFlow(false)
     val rehearsing = _rehearsing.asStateFlow()
+    val practiceContacts = contacts.contacts
+    fun refreshPracticeContacts() = viewModelScope.launch { contacts.refresh() }
     val schedules = scheduler.schedules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val contactNames = combine(scheduler.schedules, contacts.contacts) { calls, _ ->
         calls.mapNotNull { call ->
@@ -86,7 +88,7 @@ internal class ScheduledCallsViewModel(
     fun dial(call: ScheduledCall) = runAction { scheduler.dialManually(call.id, call.revision) }
     fun clearFeedback() { _feedback.value = null }
 
-    fun startDryRun(activation: com.kanhaji.vaani.domain.CallActivation) {
+    fun startDryRun(activation: com.kanhaji.vaani.domain.CallActivation, contactKey: String? = null) {
         if (_rehearsing.value) return
         if (activation is com.kanhaji.vaani.domain.CallActivation.Outbound && activation.task.goal.isBlank()) {
             _dryRun.value = "Enter a task for the practice call."
@@ -97,7 +99,7 @@ internal class ScheduledCallsViewModel(
         dryRunJob = viewModelScope.launch {
             try {
                 _dryRun.value = withContext(Dispatchers.IO) {
-                    rehearsal.run(activation) { _dryRun.value = "Practice call connected." }
+                    rehearsal.run(activation, contactKey) { _dryRun.value = "Practice call connected." }
                 }
             } catch (cancelled: CancellationException) {
                 _dryRun.value = null

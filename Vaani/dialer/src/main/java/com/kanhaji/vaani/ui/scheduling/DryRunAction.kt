@@ -23,7 +23,7 @@ internal fun DryRunAction(viewModel: ScheduledCallsViewModel, currentDraft: () -
 }
 
 @Composable
-internal fun PracticeCallAction(viewModel: ScheduledCallsViewModel, activation: () -> CallActivation) {
+internal fun PracticeCallAction(viewModel: ScheduledCallsViewModel, contactKey: String? = null, activation: () -> CallActivation) {
     val library: com.kanhaji.vaani.ui.library.ReferenceLibraryViewModel = org.koin.androidx.compose.koinViewModel()
     val savingReferences by library.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -32,7 +32,7 @@ internal fun PracticeCallAction(viewModel: ScheduledCallsViewModel, activation: 
     var permissionDenied by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionDenied = !granted
-        if (granted) viewModel.startDryRun(activation())
+        if (granted) viewModel.startDryRun(activation(), contactKey)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.stopDryRun() }
 
@@ -42,7 +42,7 @@ internal fun PracticeCallAction(viewModel: ScheduledCallsViewModel, activation: 
         when {
             active -> viewModel.stopDryRun()
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED ->
-                viewModel.startDryRun(activation())
+                viewModel.startDryRun(activation(), contactKey)
             else -> permission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }) { Text(if (active) "End practice call" else "Start practice call") }

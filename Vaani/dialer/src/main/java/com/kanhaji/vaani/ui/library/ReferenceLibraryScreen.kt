@@ -40,7 +40,7 @@ private fun ReferenceLibraryScreen(model: ReferenceLibraryViewModel = koinViewMo
     val standalone = docs.orEmpty().filter { it.book == null }
     val inset = Modifier.padding(horizontal = 16.dp)
     SuiteScrollScaffold(title = "Reference library", showBack = true, onBack = LocalSuiteBack.current,
-        expandable = expandable, canExpand = { !list.canScrollBackward }) { padding ->
+        expandable = expandable, canExpand = { !list.canScrollBackward }, loading = docs == null) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             state = list,
@@ -54,7 +54,6 @@ private fun ReferenceLibraryScreen(model: ReferenceLibraryViewModel = koinViewMo
                             subtitle = "Choose one index and at least one chapter",
                             onClick = { navigator.navigate(ReferenceBookFormNavScreen()) })
                     }
-                    if (docs == null) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (docs?.isEmpty() == true) Text("Your library is empty.")
                 }
             }

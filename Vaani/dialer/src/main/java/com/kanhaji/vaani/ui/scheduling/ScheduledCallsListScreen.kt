@@ -25,7 +25,6 @@ import com.kanhaji.vaani.model.scheduling.ScheduledCall
 import com.kanhaji.vaani.model.scheduling.CallTaskOrigin
 import com.kanhaji.vaani.domain.scheduling.ScheduledVerification
 import kotlinx.coroutines.delay
-import com.kanhaji.vaani.ui.components.VaaniLoading
 
 @Composable
 internal fun ScheduledCallsListScreen(
@@ -61,6 +60,7 @@ internal fun ScheduledCallsListScreen(
     }
     SuiteScrollScaffold(
         title = "Tasks",
+        loading = schedules == null || working,
         showBack = true,
         onBack = onBack,
         expandedHeight = 144.dp,
@@ -86,7 +86,6 @@ internal fun ScheduledCallsListScreen(
                     ScheduleFeedback(feedback)
                 }
             }
-            if (schedules == null) item { VaaniLoading("Loading schedules") }
             if (schedules?.isEmpty() == true) item { ScheduleEmptyState(onAdd = onCreate) }
             TaskSection.entries.forEach { section ->
                 val tasks = sections[section].orEmpty()

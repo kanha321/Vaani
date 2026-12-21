@@ -29,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanhaji.core.designsystem.animations.animatedListItem
 import com.kanhaji.vaani.design.SuiteScrollScaffold
 import com.kanhaji.vaani.ui.components.UndoSnackbarHost
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import com.kanhaji.vaani.ui.components.showUndoDeleteSnackbar
 import com.kanhaji.vaani.ui.recordings.components.RecordingRowCard
 import kotlinx.coroutines.launch
@@ -71,6 +70,7 @@ fun RecordingsScreen(
 
     SuiteScrollScaffold(
         title = "Call Recordings",
+        loading = loading || clearing,
         showBack = true,
         onBack = LocalSuiteBack.current,
         canExpand = { !listState.canScrollBackward },
@@ -81,8 +81,8 @@ fun RecordingsScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            if (loading || clearing) {
-                VaaniLoading(if (clearing) "Clearing recordings" else "Loading recordings", Modifier.padding(innerPadding))
+            if ((loading || clearing) && recordings.isEmpty()) {
+                com.kanhaji.vaani.ui.components.VaaniLoadingScreen("Loading recordings", Modifier.padding(innerPadding))
             } else if (error != null) {
                 Text(error.orEmpty(), modifier = Modifier.padding(innerPadding).padding(16.dp))
             } else if (recordings.isEmpty()) {

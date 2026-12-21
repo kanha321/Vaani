@@ -11,13 +11,14 @@ import com.kanhaji.feature.settings.presentation.viewmodel.SettingsViewModel
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun SuiteAppearanceSettings(viewModel: SettingsViewModel = koinViewModel()) {
+fun SuiteAppearanceSettings(viewModel: SettingsViewModel = koinViewModel(), actions: @Composable () -> Unit = {}) {
     val uiState by viewModel.uiState.collectAsState()
     val scroll = rememberScrollState()
     SuiteScrollScaffold(
         title = "Settings",
         showBack = true,
         onBack = LocalSuiteBack.current,
+        actions = { _ -> actions() },
         expandable = uiState.settings.topBarStyle == TopBarStyle.COLLAPSING,
         canExpand = { !scroll.canScrollBackward }
     ) { padding ->

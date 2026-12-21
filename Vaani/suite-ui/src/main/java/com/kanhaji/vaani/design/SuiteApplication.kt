@@ -1,6 +1,12 @@
 package com.kanhaji.vaani.design
 
 import android.app.Application
+import android.app.UiModeManager
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.kanhaji.core.designsystem.backgrounds.BackgroundType
 import com.kanhaji.core.framework.coreModules
 import com.kanhaji.core.storage.provider.KSafeProvider
@@ -37,5 +43,17 @@ abstract class SuiteApplication : Application() {
                 defaultEnableParallax = true
             )
         )
+        // Android uses this persisted mode for the next process's starting window.
+        val modeManager = getSystemService(UiModeManager::class.java)
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            snapshotFlow { ThemeManager.currentThemeType }.collect { theme ->
+                val mode = when (theme) {
+                    ThemeType.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                    ThemeType.DARK -> UiModeManager.MODE_NIGHT_YES
+                    ThemeType.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                }
+                modeManager?.setApplicationNightMode(mode)
+            }
+        }
     }
 }

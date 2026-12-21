@@ -34,6 +34,7 @@ internal class CellularCallContextResolver(
             is CallActivation.Immediate -> listOfNotNull(reason.taskId?.let { it to reason.revision })
             else -> emptyList()
         }
-        return ResolvedCellularCall(CellularSetup(key, context.setup(library), party, versions), config, reason, library, context)
+        val setup = CellularSetup(key, context.setup(library), party, versions, context.instructionContactKey)
+        return ResolvedCellularCall(setup, config, reason, library, context)
     }
 }

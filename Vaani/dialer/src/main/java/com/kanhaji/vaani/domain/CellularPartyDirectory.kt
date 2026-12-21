@@ -1,6 +1,7 @@
 package com.kanhaji.vaani.domain
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** Telecom owns this identity. A model tool never accepts it as an argument. */
@@ -36,4 +37,6 @@ internal class CellularPartyDirectory {
     fun activeIds(): Set<String> = parties.value.keys
 
     fun get(callId: String): CellularParty? = parties.value[callId]
+
+    fun observe(callId: String) = parties.map { it[callId] }
 }

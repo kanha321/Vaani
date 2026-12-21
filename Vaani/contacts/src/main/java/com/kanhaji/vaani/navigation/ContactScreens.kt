@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
@@ -78,7 +77,14 @@ data object ContactsHomeScreen : NavScreen {
 
 @Serializable
 data object ContactsSettingsScreen : NavScreen {
-    @Composable override fun Content() = SuiteAppearanceSettings()
+    @Composable override fun Content() {
+        val navigator = LocalNavigator.current
+        SuiteAppearanceSettings {
+            androidx.compose.material3.TextButton(onClick = { navigator.navigate(ContactInstructionsScreen) }) {
+                androidx.compose.material3.Text("Vaani instructions")
+            }
+        }
+    }
 }
 
 @Serializable
@@ -109,7 +115,10 @@ data class ContactLookupScreen(val uri: String, val edit: Boolean) : NavScreen {
             }
         }
         when (val resolved = id) {
-            null -> CircularProgressIndicator()
+            null -> SuiteScrollScaffold(title = if (edit) "Edit contact" else "Contact details",
+                showBack = true, onBack = back, expandable = false, loading = true) { padding ->
+                com.kanhaji.vaani.ui.components.VaaniLoadingScreen("Loading contact", Modifier.padding(padding))
+            }
             "" -> ScreenScaffold(topBar = { StandardTopBar("Contact not found", true, back, actions = {}) }) { }
             else -> if (edit) ContactEditScreen(resolved) else ContactDetailScreen(resolved)
         }

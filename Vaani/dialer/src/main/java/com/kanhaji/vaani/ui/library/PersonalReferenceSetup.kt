@@ -35,11 +35,9 @@ internal fun PersonalReferenceSetup(
             val empty = remember { SessionReferences(emptyList()) }
             content(empty)
         }
-        else -> SuiteScrollScaffold(title = "Personal Live", showBack = true, onBack = back) { padding ->
+        else -> SuiteScrollScaffold(title = "Personal Live", loading = catalog == null || preparing, showBack = true, onBack = back) { padding ->
             Column(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (catalog == null) {
-                    CircularProgressIndicator()
-                } else {
+                if (catalog != null) {
                     ReferencePicker(model, selection) { selection = it }
                     VaaniOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !preparing, onClick = {
                         val approved = selection

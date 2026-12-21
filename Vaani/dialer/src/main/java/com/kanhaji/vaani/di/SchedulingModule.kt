@@ -38,7 +38,10 @@ internal val schedulingModule = module {
     single<AssistantCallGateway> { com.kanhaji.vaani.telecom.scheduling.AndroidAssistantCallGateway(get(), get()) }
     single { com.kanhaji.vaani.domain.CellularPartyDirectory() }
     single { com.kanhaji.vaani.telecom.scheduling.CallbackCoordinator(get(), get()) }
-    single { com.kanhaji.vaani.ai.LiveCallContextFactory(get(), get(), get(), get(), get()) }
+    single<com.kanhaji.vaani.domain.ContactCallInstructions> {
+        com.kanhaji.vaani.data.AndroidContactCallInstructions(androidContext(), get())
+    }
+    single { com.kanhaji.vaani.ai.LiveCallContextFactory(get(), get(), get(), get(), get(), get()) }
     single { ScheduledCallObserver(androidContext(), get(), get(), get(), get(), get(), get(), get()) }
     single { CallScheduler(get(), get(), get(), get(), System::currentTimeMillis) { get<com.kanhaji.vaani.domain.GeminiSettingsRepository>().config.value.hasApiKey } }
     single { get<ScheduleDatabase>().references() }
@@ -49,7 +52,7 @@ internal val schedulingModule = module {
         val http = get<OkHttpClient>()
         val dispatchers = get<AppDispatchers>()
         val logger = get<com.kanhaji.vaani.domain.GeminiLogger>()
-        ScheduledCallDryRun(get(), androidContext(), get(), get(), get()) { OkHttpGeminiLiveClient(http, dispatchers, logger = logger) }
+        ScheduledCallDryRun(get(), androidContext(), get(), get(), get(), get()) { OkHttpGeminiLiveClient(http, dispatchers, logger = logger) }
     }
     viewModel { com.kanhaji.vaani.ui.recents.CallHistoryViewModel(get(), get(), get(), get(), androidContext()) }
     viewModel { ScheduledCallsViewModel(get(), get(), get()) }

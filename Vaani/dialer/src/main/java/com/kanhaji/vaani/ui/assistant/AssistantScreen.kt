@@ -31,7 +31,6 @@ import com.kanhaji.vaani.design.LocalSuiteBack
 import com.kanhaji.vaani.design.SuiteScrollScaffold
 import com.kanhaji.vaani.domain.PhoneNumberUtils
 import com.kanhaji.vaani.navigation.SettingsNavScreen
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import kotlinx.serialization.Serializable
 import org.koin.androidx.compose.koinViewModel
 
@@ -93,6 +92,7 @@ private fun AssistantScreen(references: com.kanhaji.vaani.domain.library.Session
         showBack = true,
         onBack = back,
         expandedHeight = 144.dp,
+        loading = showProgress,
         canExpand = { !list.canScrollBackward }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp)) {
@@ -118,7 +118,6 @@ private fun AssistantScreen(references: com.kanhaji.vaani.domain.library.Session
                         Text(listOf(choice.name, choice.label, PhoneNumberUtils.maskPhoneNumber(choice.number)).filter(String::isNotBlank).joinToString(" · "))
                     }
                 }
-                if (showProgress) item { VaaniLoading(if (state.waiting) "Waiting for Vaani" else "Connecting to Vaani Live") }
                 state.notice?.let { item { Text(it) } }
                 if (state.connection in setOf(AssistantConnection.ERROR, AssistantConnection.IN_CALL, AssistantConnection.INACTIVE)) {
                     item { TextButton(onClick = viewModel::retry) { Text("Reconnect") } }

@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +36,7 @@ internal fun ReferenceBookContents(
 ) {
     SuiteScrollScaffold(
         title = title, showBack = true, onBack = onBack,
-        expandable = expandable, canExpand = { !list.canScrollBackward }
+        expandable = expandable, canExpand = { !list.canScrollBackward }, loading = busy || files == null
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -45,7 +44,6 @@ internal fun ReferenceBookContents(
             state = list,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (busy || files == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             status?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (files?.isEmpty() == true) item { Text("This book has no files.") }
             if (!files.isNullOrEmpty()) item(key = "book-actions") {

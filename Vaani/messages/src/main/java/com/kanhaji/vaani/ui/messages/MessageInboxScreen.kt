@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.kanhaji.vaani.model.DialerResult
 import com.kanhaji.vaani.model.toUserMessage
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +100,7 @@ private fun ConversationList(
     val contacts: ContactsRepository = koinInject()
     val flow = remember(repository) { repository.observeInbox().trackMessageLoading() }
     val inbox by flow.collectAsStateWithLifecycle(null)
+    com.kanhaji.vaani.design.ReportScreenLoading(inbox == null)
     val contactList by contacts.contacts.collectAsStateWithLifecycle()
     LaunchedEffect(contacts) { contacts.refresh() }
     var query by rememberSaveable { mutableStateOf("") }
@@ -129,7 +129,7 @@ private fun ConversationList(
     ) {
         item(key = "conversation_search") { InboxSearch(query) { query = it } }
         item(key = "unread_filter") { InboxUnreadFilter(unreadOnly) { unreadOnly = !unreadOnly } }
-        if (inbox == null) item(key = "loading_messages") { VaaniLoading("Loading conversations") }
+
         if (inbox != null && visible.isEmpty()) item {
             val message = when {
                 inbox is DialerResult.Failure -> (inbox as DialerResult.Failure).error.toUserMessage()

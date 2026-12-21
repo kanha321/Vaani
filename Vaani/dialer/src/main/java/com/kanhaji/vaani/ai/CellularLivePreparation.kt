@@ -15,10 +15,12 @@ internal class CellularSetup(
     private val apiKey: String,
     private val config: GeminiSetupConfig,
     private val party: String?,
-    private val taskVersions: List<Pair<Long, Long>>
+    private val taskVersions: List<Pair<Long, Long>>,
+    private val instructionContactKey: String? = null
 ) {
     fun matches(other: CellularSetup): Boolean =
-        apiKey == other.apiKey && config == other.config && party == other.party && taskVersions == other.taskVersions
+        apiKey == other.apiKey && config == other.config && party == other.party &&
+            taskVersions == other.taskVersions && instructionContactKey == other.instructionContactKey
 
     suspend fun connect(client: GeminiLiveClient) = client.connect(apiKey, config)
 }

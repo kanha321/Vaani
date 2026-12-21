@@ -7,10 +7,12 @@ This document describes capabilities implemented in the Vaani suite and the opti
 
 ## Suite-wide experience
 
+- All three apps request an Android starting window using their pulsing monochrome launcher icon, app name, loading caption, shared light or dark background and short exit fade. Initial contact, call-history and message loading use a themed outlined card with the same pulsing icon while data is fetched.
+
 - **Three companion apps:** vDialer owns calls and call artifacts, vContacts owns contact management, and vMessages owns SMS/MMS. Each APK has its own package, permissions, and storage; vDialer and vMessages can be selected as the default phone and SMS apps respectively.
 - **Shared navigation and appearance:** Apps use the shared core-framework shell, Material 3 appearance settings, and collapsing top bars. Scrolling can collapse the heading and show or hide contextual actions. Back navigation and system bars are handled consistently.
 - **Scroll-aware actions:** Primary floating actions in Recents and the message inbox hide after 32 dp of scrolling toward older content, reappear after scrolling 32 dp in the opposite direction, and return immediately at the top.
-- **Loading and feedback:** Lists expose loading, empty, and error states where data is fetched. Long-running contact, AI, message, and recording actions show progress or feedback; destructive list actions can provide Undo where supported.
+- **Loading and feedback:** Lists expose loading, empty, and error states where data is fetched. Shared top bars show a thin, delayed progress indicator over the existing layout during background work. Existing content stays in place; only a user-initiated pull-to-refresh in Recents and Contacts offsets the list to reveal refresh feedback, once the top bar is fully expanded. Initial loading uses the themed icon pulse when a dedicated loading screen is needed. Long-running contact, AI, message, and recording actions show progress or feedback; destructive list actions can provide Undo where supported.
 - **Companion app navigation:** Vaani apps can open the owning app for contacts, call history, dialing, or messaging. If the companion is unavailable or cannot handle an action, supported routes fall back to Android's contact, dialer, or messaging handlers.
 
 ## vDialer
@@ -105,6 +107,7 @@ This document describes capabilities implemented in the Vaani suite and the opti
 
 ## vContacts
 
+- The **Vaani instructions** card in contact details expands to edit optional call preferences. vContacts Settings lists saved instructions and can remove or reassign entries for unavailable contacts. vDialer applies the instruction only when the verified cellular number matches one saved contact. Practice can rehearse a selected contact’s preferences.
 - Requests contact access and browses the Android Contacts Provider. The list supports name search, loading and empty states, and favorite contacts. Long-pressing a contact offers shortcuts to open its details or start a message.
 - Opens contact details with available phone numbers, email addresses, organization, job title, and notes.
 - From a contact, the user can call a number, start a message, copy a number, toggle favorite status, and open vDialer history for the contact's phone numbers. If multiple numbers are available, the app offers a number picker.

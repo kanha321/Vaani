@@ -2,6 +2,11 @@ package com.kanhaji.vaani.design
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
+import android.graphics.drawable.ColorDrawable
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,11 +16,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import com.kanhaji.core.designsystem.backgrounds.AnimatedBackground
 import com.kanhaji.core.navigation.display.ScreenNavDisplay
 import com.kanhaji.core.navigation.navigator.LocalNavigator
@@ -39,6 +46,15 @@ abstract class SuiteActivity(private val owner: SuiteApp, private val suiteEntry
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        splashScreen.setOnExitAnimationListener { splash ->
+            Log.d("VaaniLaunch", "Starting window exiting for ${owner.name}")
+            splash.animate().alpha(0f).setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .setListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) { splash.remove() }
+                    override fun onAnimationCancel(animation: Animator) { splash.remove() }
+                }).start()
+        }
         enableEdgeToEdge()
         val initial = resolve(intent)
         if (suiteEntry && initial == null) {
@@ -57,6 +73,8 @@ abstract class SuiteActivity(private val owner: SuiteApp, private val suiteEntry
             }
             val back: () -> Unit = { if (!navigator.pop()) finish() }
             AppTheme {
+                val background = MaterialTheme.colorScheme.background.toArgb()
+                SideEffect { window.setBackgroundDrawable(ColorDrawable(background)) }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         AnimatedBackground(ThemeManager.backgroundType, enableParallax = ThemeManager.enableParallax)

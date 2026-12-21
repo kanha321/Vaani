@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,7 +36,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanhaji.core.shell.controller.LocalShellController
-import com.kanhaji.vaani.ui.components.VaaniLoading
 
 @Composable
 internal fun MessageTimeline(
@@ -50,7 +51,7 @@ internal fun MessageTimeline(
     Box(modifier.fillMaxWidth()) {
         if (state.messages.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(top = topInset), contentAlignment = Alignment.Center) {
-                if (state.isLoading) VaaniLoading("Loading messages")
+                if (state.isLoading) com.kanhaji.vaani.ui.components.VaaniLoadingScreen("Loading messages")
                 else Text(
                     state.loadError ?: "No messages yet",
                     style = MaterialTheme.typography.bodyLarge,
@@ -80,8 +81,16 @@ internal fun MessageTimeline(
                         }
                         SmsMessageBubble(message, { viewModel.retryMessage(message.id) }, { viewModel.dismissFailed(message.id) })
                         if (message.downloadPending) {
-                            if (message.id in downloading) VaaniLoading("Downloading MMS")
-                            else TextButton(onClick = { viewModel.downloadMessage(message.id) }) { Text("Download MMS") }
+                            val busy = message.id in downloading
+                            TextButton(onClick = { viewModel.downloadMessage(message.id) }, enabled = !busy) {
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier.width(128.dp), contentAlignment = Alignment.Center
+                                ) {
+                                    if (busy) androidx.compose.material3.CircularProgressIndicator(
+                                        Modifier.size(20.dp), strokeWidth = 2.dp
+                                    ) else Text("Download MMS")
+                                }
+                            }
                         }
                         message.attachments.forEachIndexed { index, attachment ->
                             TextButton(onClick = {

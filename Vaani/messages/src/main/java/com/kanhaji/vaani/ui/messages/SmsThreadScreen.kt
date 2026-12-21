@@ -77,6 +77,7 @@ fun SmsThreadScreen(
     val listState = rememberLazyListState()
     SuiteScrollScaffold(
         title = title,
+        loading = state.isLoading,
         showBack = true,
         onBack = back,
         expandedHeight = 116.dp,

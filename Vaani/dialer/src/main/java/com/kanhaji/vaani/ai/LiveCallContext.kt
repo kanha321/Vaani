@@ -6,6 +6,8 @@ import com.kanhaji.vaani.domain.scheduling.TaskContinuationContext
 import com.kanhaji.vaani.model.ActiveCallState
 import com.kanhaji.vaani.model.GeminiConfig
 import com.kanhaji.vaani.domain.library.CallReferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.json.*
 
 internal class LiveCallContext(
@@ -17,8 +19,11 @@ internal class LiveCallContext(
     private val resumeTask: suspend (Long, Long) -> Boolean = { _, _ -> true },
     private val recordOutcome: suspend (Long, Long, Boolean) -> Boolean = { _, _, _ -> false },
     private val valid: () -> Boolean = { true },
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    private val contactInstruction: ContactCallInstruction? = null,
+    val participantInvalidated: Flow<Unit> = emptyFlow()
 ) {
+    val instructionContactKey get() = contactInstruction?.contactKey
     private val callbackTasks = (activation as? CallActivation.Callback)?.tasks.orEmpty()
     private val outbound = activation as? CallActivation.Outbound
     private val taskId = when (activation) {
@@ -54,6 +59,7 @@ internal class LiveCallContext(
             )
             if (taskId != null || activation is CallActivation.Callback) add("Call report_scheduled_task_outcome as soon as the goal is met or the caller explicitly declines or asks you to stop calling. Wait for the result before saying goodbye or calling end_call. Ending a call alone does not complete the task.")
             outbound?.task?.takeIf { it.taskStartAt != null }?.let { add("Confirmed task timing: ${TaskContinuationContext.brief(it, now())}") }
+            contactInstruction?.let { add(contactInstructionPrompt(it.text)) }
         }
         return setup.copy(
             systemInstruction = (listOf(setup.systemInstruction) + notes).joinToString("\n"),

@@ -34,7 +34,6 @@ import com.kanhaji.core.navigation.navigator.LocalNavigator
 import com.kanhaji.core.shell.controller.LocalShellController
 import com.kanhaji.vaani.model.Contact
 import com.kanhaji.vaani.navigation.ContactDetailNavScreen
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import com.kanhaji.vaani.ui.contacts.components.ContactRow
 import com.kanhaji.vaani.ui.contacts.detail.ContactNumberPickerDialog
 import com.kanhaji.vaani.routes.SuiteIntents
@@ -50,6 +49,7 @@ fun ContactsTab(
     scaffoldPadding: PaddingValues = PaddingValues()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.kanhaji.vaani.design.ReportScreenLoading(state.isLoading)
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val shell = LocalShellController.current
@@ -60,56 +60,57 @@ fun ContactsTab(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(
-            top = scaffoldPadding.calculateTopPadding() + 8.dp,
-            bottom = scaffoldPadding.calculateBottomPadding() + 82.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "contact_search") {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = viewModel::updateQuery,
-                placeholder = { Text("Search contacts") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.updateQuery("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+    com.kanhaji.vaani.design.SuitePullRefresh(state.isLoading, scaffoldPadding.calculateTopPadding(), viewModel::refresh) {
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(
+                top = scaffoldPadding.calculateTopPadding() + 8.dp,
+                bottom = scaffoldPadding.calculateBottomPadding() + 82.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "contact_search") {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = viewModel::updateQuery,
+                    placeholder = { Text("Search contacts") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (state.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.updateQuery("") }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                            }
                         }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-            )
-        }
-        if (state.isLoading) item(key = "contacts_loading") { VaaniLoading("Loading contacts") }
-        state.errorMessage?.let { message -> item(key = "contacts_error") { Text(message, Modifier.padding(16.dp)) } }
-        if (!state.isLoading && state.errorMessage == null && state.contacts.isEmpty()) item {
-            Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    text = "No contacts found",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                )
+            }
+
+            state.errorMessage?.let { message -> item(key = "contacts_error") { Text(message, Modifier.padding(16.dp)) } }
+            if (!state.isLoading && state.errorMessage == null && state.contacts.isEmpty()) item {
+                Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "No contacts found",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            items(state.contacts, key = { it.id }) { contact ->
+                ContactRow(
+                    contact = contact,
+                    onClick = { navigator.navigate(ContactDetailNavScreen(contact.id)) },
+                    onMessage = contact.phones.takeIf { it.isNotEmpty() }?.let { phones ->
+                        { if (phones.size == 1) message(phones.single().number) else pickingFor = contact }
+                    },
+                    modifier = Modifier.animatedListItem(this)
                 )
             }
         }
-        items(state.contacts, key = { it.id }) { contact ->
-            ContactRow(
-                contact = contact,
-                onClick = { navigator.navigate(ContactDetailNavScreen(contact.id)) },
-                onMessage = contact.phones.takeIf { it.isNotEmpty() }?.let { phones ->
-                    { if (phones.size == 1) message(phones.single().number) else pickingFor = contact }
-                },
-                modifier = Modifier.animatedListItem(this)
-            )
-        }
     }
-
 
     pickingFor?.let { contact ->
         ContactNumberPickerDialog("Message ${contact.displayName}", contact, { number ->

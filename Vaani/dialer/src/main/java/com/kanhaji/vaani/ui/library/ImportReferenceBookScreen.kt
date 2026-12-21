@@ -57,6 +57,7 @@ internal fun ImportReferenceBookScreen(
         showBack = true,
         onBack = goBack,
         expandable = expandable,
+        loading = busy,
         canExpand = { !scroll.canScrollBackward }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp)) {
@@ -103,7 +104,6 @@ internal fun ImportReferenceBookScreen(
                 val message = status ?: selection.error?.takeIf { index != null && chapters.isNotEmpty() }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             VaaniOutlinedButton(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 enabled = !busy && selection.error == null,

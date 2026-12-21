@@ -25,6 +25,8 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 internal val contactsModule = module {
+    single { com.kanhaji.vaani.data.ContactInstructionDatabase.get(androidContext()).instructions() }
+    viewModel { com.kanhaji.vaani.ui.contacts.instructions.ContactInstructionsViewModel(get(), get()) }
     single<ContactsRepository> { AndroidContactsRepository(androidContext(), androidContext().contentResolver, get()) }
     single<ContactExtrasReader> { AndroidContactExtrasReader(androidContext(), androidContext().contentResolver, get()) }
     single<ContactWriteRepository> { AndroidContactWriteRepository(androidContext(), androidContext().contentResolver, get(), get()) }

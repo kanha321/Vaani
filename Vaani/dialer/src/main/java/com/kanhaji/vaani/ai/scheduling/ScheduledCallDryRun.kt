@@ -6,6 +6,8 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.util.Log
+import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
 import com.kanhaji.vaani.ai.assistant.AssistantPlayback
 import com.kanhaji.vaani.ai.OkHttpGeminiLiveClient
 import com.kanhaji.vaani.domain.GeminiSettingsRepository
@@ -22,15 +24,17 @@ internal class ScheduledCallDryRun(
     private val microphone: DryRunMicrophone,
     private val transcripts: com.kanhaji.vaani.domain.CallTranscriptRepository,
     private val library: com.kanhaji.vaani.data.library.ReferenceLibraryStore,
+    private val instructions: com.kanhaji.vaani.domain.ContactCallInstructions,
     private val clientFactory: () -> OkHttpGeminiLiveClient
 ) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val telephony = context.getSystemService(TelephonyManager::class.java)
     private val rehearsalLock = Mutex()
 
-    suspend fun run(activation: CallActivation, onListening: () -> Unit): String {
+    suspend fun run(activation: CallActivation, contactKey: String? = null, onListening: () -> Unit): String {
         if (!rehearsalLock.tryLock()) return "A practice call is already running."
         try {
-            return rehearse(activation, onListening)
+            return rehearse(activation, contactKey, onListening)
         } catch (failure: com.kanhaji.vaani.domain.library.ReferenceAccessException) {
             return failure.message.orEmpty()
         } finally {
@@ -38,14 +42,16 @@ internal class ScheduledCallDryRun(
         }
     }
 
-    private suspend fun rehearse(activation: CallActivation, onListening: () -> Unit): String {
+    private suspend fun rehearse(activation: CallActivation, contactKey: String?, onListening: () -> Unit): String {
         val key = settings.readApiKey() ?: return "Add a Gemini API key in Settings."
         val config = settings.config.value
         val references = library.forCalls(config)
         val context = LiveCallContext(
             null, activation, config, historyAvailable = activation is CallActivation.Callback,
             readHistory = { """{"conversations":[{"turns":[{"speaker":"caller","text":"Please ask about the project when we next speak."}]}]}""" },
-            recordOutcome = { _, _, _ -> true }
+            recordOutcome = { _, _, _ -> true },
+            contactInstruction = if (contactKey != null) instructions.forContact(contactKey)
+                else practiceParty(activation)?.let { instructions.forParty(it) }
         )
         val client = clientFactory()
         val speaker = audioManager.availableCommunicationDevices.firstOrNull {
@@ -88,5 +94,14 @@ internal class ScheduledCallDryRun(
                 }
             }
         }
+    }
+
+    private fun practiceParty(activation: CallActivation): com.kanhaji.vaani.domain.CellularParty? {
+        val draft = (activation as? CallActivation.Outbound)?.task ?: return null
+        if (draft.subscriptionId < 0 || draft.number.isBlank()) return null
+        val region = runCatching { telephony?.createForSubscriptionId(draft.subscriptionId)?.simCountryIso }
+            .getOrNull().orEmpty().uppercase(java.util.Locale.ROOT)
+        val number = PhoneNumberUtils.formatNumberToE164(draft.number, region) ?: return null
+        return com.kanhaji.vaani.domain.CellularParty(number, region, incoming = false)
     }
 }

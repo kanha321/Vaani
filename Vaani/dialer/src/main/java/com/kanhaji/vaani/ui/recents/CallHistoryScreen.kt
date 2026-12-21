@@ -15,7 +15,6 @@ import com.kanhaji.vaani.domain.*
 import com.kanhaji.vaani.navigation.*
 import com.kanhaji.vaani.ui.components.VaaniOutlinedCard
 import kotlinx.serialization.Serializable
-import com.kanhaji.vaani.ui.components.VaaniLoading
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -32,9 +31,12 @@ internal data class CallHistoryScreen(val numberKey: String, val contactKey: Str
         DisposableEffect(model) { onDispose { model.stopPlayback() } }
         var limit by rememberSaveable { mutableIntStateOf(50) }
         var attempt by remember { mutableIntStateOf(0) }
-        var status by remember { mutableStateOf("Loading call history…") }
+        var status by remember { mutableStateOf("") }
+        var loading by remember { mutableStateOf(true) }
         LaunchedEffect(attempt) {
-            status = model.refresh()
+            loading = true
+            status = ""
+            try { status = model.refresh() } finally { loading = false }
         }
         val calls by remember(model, numberKey, contactKey, limit) { model.page(numberKey, contactKey, limit + 1) }.collectAsStateWithLifecycle(emptyList())
         val ids = remember(calls) { calls.take(limit).map { it.id } }
@@ -44,15 +46,15 @@ internal data class CallHistoryScreen(val numberKey: String, val contactKey: Str
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val nav = LocalNavigator.current
-        SuiteScrollScaffold(title = title, showBack = true, onBack = LocalSuiteBack.current, canExpand = { !list.canScrollBackward }) { padding ->
+        SuiteScrollScaffold(title = title, showBack = true, onBack = LocalSuiteBack.current, canExpand = { !list.canScrollBackward }, loading = loading) { padding ->
             LazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (status.isNotEmpty()) item {
-                    if (status.startsWith("Loading")) VaaniLoading("Loading call history") else Text(status)
-                    if (!status.startsWith("Loading")) TextButton({ attempt++ }) { Text("Retry") }
+                    Text(status)
+                    TextButton({ attempt++ }) { Text("Retry") }
                 }
-                if (status.isEmpty() && calls.isEmpty()) item { Text("No calls") }
-                calls.take(if (status.isEmpty()) limit else 0).groupBy { Instant.ofEpochMilli(it.timestampMs).atZone(zone).toLocalDate() }.forEach { (day, rows) ->
+                if (!loading && status.isEmpty() && calls.isEmpty()) item { Text("No calls") }
+                calls.take(limit).groupBy { Instant.ofEpochMilli(it.timestampMs).atZone(zone).toLocalDate() }.forEach { (day, rows) ->
                     item(key = "day:$day") {
                         CallDateSectionHeader(day, today)
                     }

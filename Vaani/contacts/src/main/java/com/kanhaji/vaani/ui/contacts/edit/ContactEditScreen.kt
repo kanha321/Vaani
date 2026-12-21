@@ -18,7 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.CircularProgressIndicator
-import com.kanhaji.vaani.ui.components.VaaniLoading
+import com.kanhaji.vaani.ui.components.VaaniLoadingScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -80,6 +80,7 @@ fun ContactEditScreen(
     SuiteScrollScaffold(
         title = if (state.isEditMode) "Edit contact" else "New contact",
         showBack = true,
+        loading = state.isLoading,
         onBack = back,
         canExpand = { !listState.canScrollBackward },
         actions = { compact ->
@@ -100,7 +101,7 @@ fun ContactEditScreen(
                     onGrant = { permLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)) },
                     modifier = Modifier.align(Alignment.Center).padding(innerPadding).padding(16.dp)
                 )
-                state.isLoading -> VaaniLoading("Loading contact", Modifier.align(Alignment.Center).padding(innerPadding))
+                state.isLoading -> VaaniLoadingScreen("Loading contact", Modifier.padding(innerPadding))
                 else -> LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),

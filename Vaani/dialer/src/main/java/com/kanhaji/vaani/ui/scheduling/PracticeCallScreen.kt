@@ -31,6 +31,7 @@ internal object PracticeCallScreen : NavScreen {
         var mode by rememberSaveable { mutableStateOf(PracticeMode.SCHEDULED) }
         var goal by rememberSaveable { mutableStateOf("") }
         var facts by rememberSaveable { mutableStateOf("") }
+        var contactKey by rememberSaveable { mutableStateOf<String?>(null) }
         val scroll = rememberScrollState()
         SuiteScrollScaffold(title = "Practice call", showBack = true, onBack = { navigator.pop() },
             canExpand = { !scroll.canScrollBackward }) { padding ->
@@ -38,11 +39,12 @@ internal object PracticeCallScreen : NavScreen {
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Speak as the other person. Practice uses the same conversation rules as a cellular call.")
                 if (!active) PracticeModePicker(mode) { mode = it }
+                if (!active) PracticeContactPicker(model, contactKey) { contactKey = it }
                 if (mode.outbound && !active) {
                     ScheduleField("Vaani’s task", goal, { goal = it }, minLines = 2)
                     ScheduleField("Facts Vaani may share (optional)", facts, { facts = it }, minLines = 2)
                 }
-                PracticeCallAction(model) {
+                PracticeCallAction(model, contactKey) {
                     val draft = ScheduleDraftDefaults.create(System.currentTimeMillis(), ZoneId.systemDefault(), -1)
                         .copy(goal = goal.trim(), allowedInfo = facts.trim())
                     mode.activation(draft)

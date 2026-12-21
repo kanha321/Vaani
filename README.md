@@ -67,6 +67,51 @@ If the installation reports a root, platform or probe failure, check the corresp
 - Enable **Auto-Answer with Vaani** in **Settings → Vaani Live AI** and choose the ring delay and eligible callers.
 - Allow notifications and Android's **Alarms & reminders** access for scheduled tasks.
 
+## Permissions
+
+Permissions vary by installed app. The following list covers the current development builds, including permissions inherited from shared dependencies.
+
+| Permission | App | Why it is needed |
+| --- | --- | --- |
+| `INTERNET` | All three | Connect to Gemini Live in vDialer and support shared update checks. |
+| `RECORD_AUDIO` | vDialer | Capture speech for Personal Live and Practice calls. |
+| `CALL_PHONE` | vDialer | Place immediate and scheduled phone calls. |
+| `ANSWER_PHONE_CALLS` | vDialer | Answer incoming calls, including automatic answering. |
+| `READ_PHONE_STATE` | vDialer, vMessages | Identify available SIM accounts for calls and messages. |
+| `MANAGE_OWN_CALLS` | vDialer | Support Android Telecom call management. |
+| `READ_CONTACTS` | All three | Resolve caller and recipient names and select contacts locally. |
+| `WRITE_CONTACTS` | vContacts | Create, edit, favorite and delete contacts. |
+| `READ_CALL_LOG` | vDialer | Display call history and associate calls with saved context. |
+| `WRITE_CALL_LOG` | vDialer | Delete call-log entries when requested. |
+| `SCHEDULE_EXACT_ALARM` | vDialer | Trigger scheduled call tasks at their approved times. |
+| `RECEIVE_BOOT_COMPLETED` | vDialer | Reconcile scheduled tasks after a device restart. |
+| `POST_NOTIFICATIONS` | vDialer, vMessages | Show call alerts, task reminders and incoming message notifications. |
+| `USE_FULL_SCREEN_INTENT` | vDialer | Display the incoming call screen when needed. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_PHONE_CALL` | vDialer | Keep the ongoing call service running in the foreground. |
+| `MODIFY_AUDIO_SETTINGS` | vDialer | Control call audio routing and microphone mute. |
+| `WAKE_LOCK` | vDialer | Support keeping the device awake during call handling. |
+| `VIBRATE` | vDialer | Support haptic and call feedback. |
+| `READ_SMS` | vMessages | Read SMS and MMS conversations. |
+| `SEND_SMS` | vMessages | Send SMS and MMS. |
+| `RECEIVE_SMS` | vMessages | Receive incoming SMS. |
+| `RECEIVE_MMS`, `RECEIVE_WAP_PUSH` | vMessages | Receive MMS delivery notifications and messages. |
+| `REQUEST_INSTALL_PACKAGES` | All three | Support APK updates through the shared framework. |
+| `USE_BIOMETRIC`, `USE_FINGERPRINT` | All three | Support biometric authentication through the shared storage dependency. |
+| `com.kanhaji.vaani.*.permission.OPEN_SCREEN` | All three | Restrict companion screen access to apps signed with the same certificate. |
+| `com.kanhaji.vaani.contacts.permission.READ_INSTRUCTIONS` | vDialer | Read per-contact Vaani instructions from the same-signed vContacts app. |
+| `*.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | All three | Protect private broadcast receivers through AndroidX. |
+
+Additional access and system roles
+
+| Access | Why it is needed |
+| --- | --- |
+| Default Phone app (vDialer) | Allows Android Telecom to connect Vaani to cellular call events and controls. |
+| Default SMS app (vMessages) | Allows vMessages to handle SMS/MMS delivery and message storage. |
+| Root access (vDialer, cellular calls) | Installs and runs the native bridge that captures and injects cellular call audio. |
+| File and folder picker grants (vDialer) | Accesses user-selected reference files and recording folders. |
+
+Android also protects its service entry points using `BIND_INCALL_SERVICE`, `BROADCAST_SMS`, `BROADCAST_WAP_PUSH` and `SEND_RESPOND_VIA_MESSAGE`, allowing authorized system components to deliver calls, messages and reply requests.
+
 ## Privacy
 
 Full destination numbers used for routing and caller matching remain on the device. When the model needs a phone-number hint, Vaani sends at most the last four digits. Gemini receives the audio required for live cellular and Practice conversations, and spoken numbers may be present in that audio. Personal Live voice input uses Android's on-device speech recognizer and sends recognized text to Gemini. Task information and relevant excerpts from explicitly enabled references or previous conversations may also be sent to Gemini.

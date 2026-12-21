@@ -4,6 +4,13 @@ Vaani is an Android voice assistant that uses Gemini Live to handle cellular pho
 
 [Download the latest release](https://github.com/kanha321/Vaani/releases/latest) · [Release notes](https://github.com/kanha321/Vaani/releases) · [License (GPL-3.0-or-later)](LICENSE)
 
+> [!WARNING]
+> **Disable all other call recording apps and services before using Vaani for cellular calls.** This includes [BCR (Basic Call Recorder)](https://github.com/chenxiaolong/BCR), built-in automatic call recorders and other apps that capture cellular call audio.
+>
+> BCR uses Android's `AudioRecord` with cellular voice-call, uplink or downlink audio sources. These can compete with Vaani's native call-audio capture stream, preventing Vaani from hearing the caller or starting its audio bridge. On Qualcomm PAL devices, this can surface as a `Downlink blocked (rc=-22)` error.
+>
+> Turn off BCR's **Call recording** setting and disable similar recording features in other apps. End any active call before testing Vaani.
+
 ## Supported devices
 
 | Device | Android | Cellular audio backend | Availability |
@@ -45,7 +52,7 @@ The release includes a SHA256SUMS.txt file for verifying downloads. Android requ
 
 The native audio bridge is bundled in the vDialer APK and has a built-in one-tap installer.
 
-1. End any active cellular call. **Disable other call recording apps, such as BCR, before using the cellular bridge.** They can compete for the native call-audio capture stream.
+1. End any active cellular call and check that other call recording services are disabled.
 2. Open **Settings → Vaani Live AI → Install cellular audio bridge**.
 3. Approve the superuser request in KernelSU.
 4. Wait for **Installed and verified**.

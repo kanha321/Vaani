@@ -2,7 +2,7 @@
 
 Vaani is an Android voice assistant that can handle cellular calls, make calls with a task you give it, and pick up unfinished tasks when someone calls back. It uses Gemini Live for conversation and runs inside vDialer (`com.kanhaji.vaani.dialer`). Start with **Practice call** to hear how Vaani responds without placing a real call.
 
-**Make sure to disable any other call recording apps like BCR**
+**⚠️🚨Make sure to disable any other call recording apps like BCR🚨⚠️**
 
 ## What Vaani can do
 

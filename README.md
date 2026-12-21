@@ -1,89 +1,99 @@
 # Vaani
 
-Vaani is an Android voice assistant that can handle cellular calls, make calls with a task you give it, and pick up unfinished tasks when someone calls back. It uses Gemini Live for conversation and runs inside vDialer (`com.kanhaji.vaani.dialer`). Start with **Practice call** to hear how Vaani responds without placing a real call.
+Vaani is an Android voice assistant that uses Gemini Live to handle cellular phone calls and carry out conversations on your behalf. It runs in vDialer, with vContacts and vMessages available as companion apps.
 
-## What Vaani can do
+[Download the latest release](https://github.com/kanha321/Vaani/releases/latest) · [Release notes](https://github.com/kanha321/Vaani/releases) · [License (GPL-3.0-or-later)](LICENSE)
 
-| Mode | What it does |
-| --- | --- |
-| **Cellular call assistance** | Answer an incoming call with Vaani, hand her an active call, or let her answer eligible calls after a ring delay. She adapts her opening to how she joined and listens for a pause on handoff. You can take over at any time. |
-| **Personal Live** | Ask by voice or text to call someone now or later with a goal. Vaani resolves recipients locally, asks for clarification when several names or numbers match, and lets you review the recipient, timing, and goal before confirming. |
-| **Tasks and callbacks** | Give Vaani a goal, a calling window, and any facts or limits she should use. An unanswered scheduled call can retry within the approved window and attempt limit. An unsuccessful **Call now** task waits for a callback without retrying automatically. |
-| **Practice call** | Play the other person in an incoming call, handoff, or outbound task. Practice shares the cellular conversation setup and uses the phone’s microphone and speaker. It saves a transcript so you can review what happened. |
+## Supported devices
 
-Try asking Personal Live, “Call Alex in five minutes and remind him about the project.”
+| Device | Android | Cellular audio backend | Availability |
+| --- | --- | --- | --- |
+| POCO F5, India variant (`23049PCD8I`, `marblein`) | Android 17, build `CP2A.260605.016` | Qualcomm PAL, `taro` platform, `ukee` audio SKU | [v1.0.0-marble](https://github.com/kanha321/Vaani/releases/tag/v1.0.0-marble) |
+| Realme XT (`RMX1921`) | Android 15, build `AP4A.250105.002` | Qualcomm TinyALSA, `sdm710`, SIM 1 VoLTE | [Development branch](https://github.com/kanha321/Vaani/tree/dev) |
 
-Vaani aims for short, conversational turns in relaxed Indian English and can follow the other person into Hindi or Hinglish. If you give a flexible appointment window, she asks what time works for the other person first and uses your window if needed. During ordinary silence she can check in once after about eight seconds. A request to wait follows a separate hold timer.
+The POCO F5 release was tested on physical hardware with KernelSU and enforcing SELinux. Realme XT development has verified uplink injection and microphone-only mute during actual cellular calls. The published POCO F5 APKs target its PAL audio backend.
 
-### When a task is unfinished
+Cellular support is device-, firmware-, root- and carrier-dependent. Other combinations remain unverified. The scope is cellular/IMS voice calls. The APK minimum is Android 12 (API 31). Practice call and Personal Live use ordinary handset audio and can be used without root on compatible Android devices.
 
-If Vaani cannot connect, the task stays available in **Tasks** for an eligible retry or a callback. Tasks waiting for a callback have no automatic expiry. vDialer matches the incoming number on the device and follows your existing auto-answer settings.
+## Installation
 
-- If you answer and exactly one task matches, vDialer marks it handled. With several matches, you choose which task you handled.
-- If Vaani answers and several tasks match, she asks what the caller is returning the call about and continues only when one task is clearly identified.
-- Callback context retains the original date and time zone. A time that has passed stays in the past, even if the caller rings back days later.
+### 1. Requirements
 
-### What Vaani can reference
+- A compatible Android phone and internet access.
+- A Gemini API key with access to the configured Live model. Obtain one from [Google AI Studio](https://aistudio.google.com/apikey).
+- For actual cellular call assistance, a supported rooted phone with KernelSU installed and working.
 
-- **Previous calls.** In **Settings → Vaani Live AI → Assistant Instructions → Call handling**, enable **Use previous call transcripts**. On an eligible cellular call, Vaani can retrieve redacted excerpts from up to two completed calls with the current number when earlier context is needed. vDialer selects the caller locally. The lookup takes no name or phone number from Gemini.
-- **Reference books.** In **Assistant Instructions → Reference library → Import book**, select one index and one or more chapter files in Markdown or plain text. vDialer saves a private copy. Select whole books for Personal Live or opt in separately for Call handling, which shares the selection with Practice. Gemini receives a small catalog of selected entries at session start and retrieves file contents when a question needs them.
+### 2. Install the APK
 
-Reference lookups and previous-call retrieval currently require **Gemini 4 Live** with **Minimal** thinking. Personal Live and Call handling have separate instruction editors.
+1. Open the [GitHub Releases page](https://github.com/kanha321/Vaani/releases/latest) on your phone.
+2. Download the vDialer APK for your device. The currently published APK is [vDialer-v1.0.0-marble.apk](https://github.com/kanha321/Vaani/releases/download/v1.0.0-marble/vDialer-v1.0.0-marble.apk) for POCO F5.
+3. Open the downloaded APK. If Android requests permission to install apps from this source, grant it and complete installation.
+4. Launch vDialer. Use **Set Default** to make it your default Phone app and **Grant** to allow the requested call and contact permissions.
 
-### What goes to Gemini
+vContacts and vMessages are optional companion APKs available with the release. Install matching release builds if you want to use them.
 
-Gemini Live receives the audio needed for cellular and Practice conversations. Personal Live voice input uses Android’s on-device recognizer and sends the resulting text to Gemini. Vaani keeps full destination numbers used for routing and matching local. Where the model needs a number hint, vDialer supplies at most the last four digits. Someone who speaks a number aloud during a streamed call can still include it in the audio sent to Gemini. Relevant task context, selected reference metadata, and requested excerpts can also be sent during a session.
+The release includes a SHA256SUMS.txt file for verifying downloads. Android requires matching signing certificates for in-place updates. Save any recordings, transcripts and settings you need before replacing a build signed with a different certificate. Uninstalling an app clears its private data.
 
-## Install and try Vaani
+### 3. Configure Vaani
 
-### 1. Build and install vDialer
+1. Open **Settings → Vaani Live AI → Gemini API Key** and enter your key.
+2. Under **Live Model**, select a model available to your key. The default is **Gemini 4 Live** with **Minimal** thinking.
+3. Open **Tasks → Practice call**, select a scenario and grant microphone permission. Speak as the caller to check the conversation.
+4. For Personal Live voice input, use Android's on-device speech recognizer with English (United States) installed. Typed input is also available.
 
-You need Git, a JDK to start Gradle, and the Android SDK with API 37, Platform Tools (`adb`), and Android NDK `27.2.12479018`. Gradle uses the NDK on the computer to build and package the Android ARM64 audio bridge. The verified workstation uses JDK 21 to launch the Gradle wrapper, which is configured to use a JDK 25 daemon toolchain. The APK declares Android 12 (API 31) as its minimum. See the device scope below for the cellular audio requirement.
+### 4. Install the cellular audio bridge
 
-Clone the app and its shared framework into sibling directories. With your Android SDK configured in `ANDROID_HOME`, run these commands on the computer.
+The native audio bridge is bundled in the vDialer APK and has a built-in one-tap installer.
+
+1. End any active cellular call. **Disable other call recording apps, such as BCR, before using the cellular bridge.** They can compete for the native call-audio capture stream.
+2. Open **Settings → Vaani Live AI → Install cellular audio bridge**.
+3. Approve the superuser request in KernelSU.
+4. Wait for **Installed and verified**.
+5. Place or receive a cellular call and enable Vaani from the in-call controls.
+
+The installer checks root access and hardware compatibility, validates the bundled ARM64 executable, runs its native capability probe and installs it in the KernelSU binary directory. Everything runs on the phone. A separate setup ZIP, Termux and manual compilation are unnecessary.
+
+If the installation reports a root, platform or probe failure, check the corresponding requirement and retry. A successful probe establishes native capability; test a real call to confirm audio reaches the other participant.
+
+### 5. Optional automatic calling permissions
+
+- Enable **Auto-Answer with Vaani** in **Settings → Vaani Live AI** and choose the ring delay and eligible callers.
+- Allow notifications and Android's **Alarms & reminders** access for scheduled tasks.
+
+## Privacy
+
+Full destination numbers used for routing and caller matching remain on the device. When the model needs a phone-number hint, Vaani sends at most the last four digits. Gemini receives the audio required for live cellular and Practice conversations, and spoken numbers may be present in that audio. Personal Live voice input uses Android's on-device speech recognizer and sends recognized text to Gemini. Task information and relevant excerpts from explicitly enabled references or previous conversations may also be sent to Gemini.
+
+## Build from source
+
+For development, install Git, JDK 21 (or a compatible Gradle launcher JDK), Android SDK API 37, Platform Tools and Android NDK `27.2.12479018`. The Gradle wrapper is configured to use a Java 25 daemon toolchain.
+
+Clone Vaani and core-framework into sibling directories. To build the published POCO F5 source, check out the release tag. For current development, select the `dev` branch.
 
 ```bash
 git clone https://github.com/kanha321/Vaani.git Project_Vaani
 git clone https://github.com/kanha321/core-framework.git
-cd Project_Vaani/Vaani
-./gradlew :dialer:assembleDebug
-adb devices
+cd Project_Vaani
+git checkout v1.0.0-marble
+cd Vaani
+./gradlew testDebugUnitTest :dialer:assembleDebug
 adb install -r dialer/build/outputs/apk/debug/dialer-debug.apk
 ```
 
-Enable USB debugging or pair Wireless debugging on the phone before installing. The APK can also be copied to the phone and opened with Android’s package installer. vDialer is the only Vaani APK needed for this setup.
+Set `ANDROID_HOME` to your Android SDK directory and enable USB or wireless debugging before using adb. The NDK builds and bundles the ARM64 cellular bridge during the APK build. The shared framework dependency is version 0.3.1, and Gradle uses the sibling checkout when present.
 
-### 2. Configure Gemini and start a Practice call
+Use `:contacts:assembleDebug` and `:messages:assembleDebug` to build the companion APKs.
 
-1. Open vDialer and go to **Settings → Vaani Live AI → Gemini API Key**. Enter a key from [Google AI Studio](https://aistudio.google.com/apikey) with access to the configured Live model. Vaani needs an internet connection.
-2. Open **Tasks → Practice call**, pick a scenario, and allow microphone access. Speak as the person on the other end of the call. To talk to Vaani as yourself, open **Vaani Assistant** from the home screen.
-3. For voice input in Personal Live, use an Android on-device speech recognition service with English (United States) installed. Typed input is available if local recognition is unavailable.
-
-Practice and Personal Live conversations use standard handset audio and work without the root audio bridge.
-
-### 3. Enable AI on actual cellular calls
-
-1. On a compatible rooted device, open **Settings → Vaani Live AI → Install cellular audio bridge**.
-2. Approve the superuser request in KernelSU if prompted. vDialer checks the device's native audio interface and installs the bundled bridge. This step runs entirely on the phone.
-3. Make vDialer the default **Phone app**, grant its call permissions, and try Vaani takeover on a real call. For automatic pickup, enable **Auto-Answer with Vaani** and choose the ring delay and eligible callers. Grant Android’s **Alarms & reminders** access and allow notifications if you use scheduled Tasks.
-
-## Tested device and scope
-
-| | Verified environment |
-| --- | --- |
-| **Phone** | POCO F5, India variant (`23049PCD8I`, `marblein`) |
-| **OS** | Android 17 (API 37), build `CP2A.260605.016` |
-| **Cellular audio** | Qualcomm Snapdragon 7+ Gen 2 (`SM7475`, board platform `taro`, vendor audio SKU `ukee`), Qualcomm PAL, KernelSU root, SELinux enforcing |
-| **Manual checks** | Practice conversations and real cellular calls on the physical device. On December 14, 2026, a cellular trace confirmed an on-demand previous-call lookup, and the answer matched the earlier saved transcript. |
-| **Host checks** | `./gradlew testDebugUnitTest :dialer:assembleDebug` completed successfully with clean copies of Vaani and the sibling core-framework source. |
-
-Real-call AI is currently a device-specific implementation for cellular/IMS voice calls. VoIP apps are outside its scope. The Android 12 minimum is an APK requirement. Cellular audio also depends on the phone’s vendor audio stack, ROM, carrier, and root setup. Practice exercises the conversation itself. Real calls on the tested hardware exercise the audio bridge, routing, and Telecom.
-
-The Realme XT development build targets **RMX1921, Android 15, KernelSU Next, and SIM 1 VoLTE**. It uses TinyALSA instead of PAL. Keep Android call mute off while Vaani speaks, since that control also silences injected speech. The standalone uplink path was verified previously. Live two-way audio in vDialer is pending verification.
-
-## Further reading
+## Documentation
 
 - [Architecture](docs/architecture.md)
-- [Cellular audio uplink](docs/uplink-injection.md)
-- [Reference library design](docs/gemini-live-library-plan.md)
+- [Dependencies and requirements](docs/dependencies.md)
+- [POCO F5 native uplink injection](docs/uplink-injection.md)
+- [Realme XT native uplink injection](https://github.com/kanha321/Vaani/blob/dev/docs/uplink-injection-xt.md)
 - [Android testing workflow](docs/android-testing.md)
+
+## License
+
+Vaani is licensed under the GNU General Public License, version 3 or (at your option) any later version. See [LICENSE](LICENSE) for the full license text.
+
+The shared [core-framework](https://github.com/kanha321/core-framework) is licensed under Apache License 2.0. Third-party dependencies retain their respective licenses.
